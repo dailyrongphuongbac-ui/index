@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Báo Cáo Canvas KHSX & Theo Dõi Đơn Hàng — 10/12/2026</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      .table-scroll { max-height: none !important; overflow: visible !important; }
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- Header -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-start sm:items-center gap-3.5 min-w-0">
+        <div class="shrink-0 w-11 h-11 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-sm tracking-wide">
+          KHSX
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight truncate">
+            Báo Cáo Kế Hoạch Sản Xuất &amp; Theo Dõi Đơn Hàng
+          </h1>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>Ngày báo cáo: <strong class="text-[var(--foreground)]">10/12/2026</strong></span>
+            <span>&bull;</span>
+            <span>Nguồn: <code class="text-[var(--code-foreground)]">THE_CITY_RPB_KHSX_THEO_DOI_DON_HANG_10.12.pdf</code> (12 trang)</span>
+          </p>
+        </div>
+      </div>
+
+      <div class="no-print flex flex-wrap items-center gap-2">
+        <button id="btnExportCsv" class="px-3 py-2 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
+          ⬇ Xuất Excel (CSV)
+        </button>
+        <button id="btnExportHtml" class="px-3 py-2 rounded-lg text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:opacity-90 transition cursor-pointer">
+          💾 Tải file HTML
+        </button>
+        <button id="btnPrint" class="px-3 py-2 rounded-lg text-xs font-semibold bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] hover:bg-[var(--content)] transition cursor-pointer">
+          🖨 In / Lưu PDF
+        </button>
+      </div>
+    </header>
+
+    <!-- KPI Grid -->
+    <section id="kpiGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"></section>
+
+    <!-- Canvas Visualizations -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- Donut Chart: Status -->
+      <div class="lg:col-span-4 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-col">
+        <div class="flex items-baseline justify-between gap-2 mb-3">
+          <h2 class="text-sm font-bold">Cơ cấu Trạng thái Sản xuất</h2>
+          <span class="text-xs text-[var(--muted-foreground)]">Theo số lượng ghế</span>
+        </div>
+        <div class="flex-1 flex items-center justify-center min-h-[220px]">
+          <canvas id="statusCanvas" class="w-full max-w-[320px] h-[220px]"></canvas>
+        </div>
+        <div id="statusLegend" class="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-[var(--card-border)] text-xs"></div>
+      </div>
+
+      <!-- Bar Chart: Value by KHSX Group -->
+      <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-col">
+        <div class="flex items-baseline justify-between gap-2 mb-3">
+          <h2 class="text-sm font-bold">Giá trị theo Nhóm KHSX</h2>
+          <span class="text-xs text-[var(--muted-foreground)]">Đơn vị: Tỷ VNĐ</span>
+        </div>
+        <div class="flex-1 min-h-[250px] w-full overflow-x-auto">
+          <canvas id="groupCanvas" class="w-full h-[250px]"></canvas>
+        </div>
+      </div>
+
+      <!-- NVL Alerts + Top Projects -->
+      <div class="lg:col-span-3 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-col justify-between gap-4">
+        <div>
+          <div class="flex items-baseline justify-between gap-2 mb-2.5">
+            <h2 class="text-sm font-bold">Cảnh báo Thiếu NVL</h2>
+            <span class="text-xs text-[var(--muted-foreground)]">Bấm để lọc</span>
+          </div>
+          <div id="nvlChips" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <div class="pt-3 border-t border-[var(--card-border)]">
+          <div class="flex items-baseline justify-between gap-2 mb-2">
+            <h2 class="text-sm font-bold">Top Dự án / KH lớn</h2>
+            <span class="text-xs text-[var(--muted-foreground)]">Bấm để lọc</span>
+          </div>
+          <div id="topCustomersList" class="space-y-1.5 text-xs"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section Tabs -->
+    <section id="tabsBar" class="no-print flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1"></section>
+
+    <!-- Search & Filter Bar -->
+    <section class="no-print bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex flex-wrap items-center gap-2.5">
+      <div class="flex-1 min-w-[220px]">
+        <input
+          id="searchInput"
+          type="search"
+          placeholder="Tìm theo SO, POP, Khách hàng, Sản phẩm, Mã màu, PO, Ghi chú..."
+          class="w-full px-3 py-2 text-xs rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:border-[var(--primary)]"
+        />
+      </div>
+      <div id="chairFilters" class="flex flex-wrap items-center gap-2">
+        <select id="statusFilter" class="px-2.5 py-2 text-xs rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+          <option value="all">Tất cả trạng thái</option>
+          <option value="exported">Đã xuất SX</option>
+          <option value="missing_nvl">Thiếu / Giữ NVL</option>
+          <option value="waiting_po">Chờ Cont / PO</option>
+          <option value="attention">Cần xử lý (Hủy / Chờ chốt / Pending)</option>
+        </select>
+        <select id="typeFilter" class="px-2.5 py-2 text-xs rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+          <option value="all">Tất cả loại (LR / DT)</option>
+          <option value="LR">Lắp ráp (LR)</option>
+          <option value="DT">Đóng thùng (DT)</option>
+        </select>
+        <select id="sortSelect" class="px-2.5 py-2 text-xs rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+          <option value="default">Thứ tự gốc báo cáo</option>
+          <option value="total_desc">Thành tiền: Cao → Thấp</option>
+          <option value="total_asc">Thành tiền: Thấp → Cao</option>
+          <option value="qty_desc">Số lượng: Nhiều → Ít</option>
+          <option value="customer_asc">Khách hàng: A → Z</option>
+        </select>
+        <button id="btnReset" class="px-3 py-2 text-xs font-semibold rounded-lg border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--content)] transition cursor-pointer">
+          Đặt lại
+        </button>
+      </div>
+    </section>
+
+    <!-- Summary Strip -->
+    <section id="resultStrip" class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)] px-1"></section>
+
+    <!-- Detail Table -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+      <div id="tableWrap" class="table-scroll overflow-x-auto max-h-[68vh]"></div>
+    </section>
+
+    <footer class="text-center text-xs text-[var(--muted-foreground)] py-3">
+      Báo cáo Canvas HTML độc lập &bull; Toàn bộ 255 dòng đơn ghế &amp; 31 hạng mục vách ngăn từ báo cáo KHSX 10/12/2026.
+    </footer>
+  </div>
+
+  <script>
+  // Compact dataset:
+  // Chair row: [so, pop, customer, product, back, seat, qty, note, reqDate, planDate, type, orderDate, planNote, status, unitPrice, total]
+  // Partition row: [so, pop, project, product, qty, receivedDate, reqDate, doneDate]
+  const RAW_SECTIONS = [
+    {
+      id: "kq_sx_10_12", name: "Kết quả sản xuất 10/12", short: "KQ SX 10/12",
+      rows: [
+        ["265303","265536","HDBANK PGD LÁI THIÊU (1339)","GHẾ VP MITO (MITO06A50M210BB3PC1)","MESH35","YL03",4,"ok","11/12/2026","10/12","LR","26/11/2026","KHSX 07/12","Đã xuất SX",895000,3580000],
+        ["265304","265537","HDBANK PGD TÂN PHONG (1339)","GHẾ VP MITO (MITO06A50M210BB3PC1)","MESH35","YL03",12,"ok","11/12/2026","10/12","LR","26/11/2026","KHSX 07/12","ĐÃ XUẤT SX",895000,10740000],
+        ["265462","265680","HDBANK PGD BÀ RỊA (1365)","GHẾ VP MITO (MITO06A50M210BB3PC1)","MESH35","YL03",3,"","18/12/2026","","LR","04/12/2026","KHSX 07/12","ĐÃ XUẤT SX",895000,2685000],
+        ["265461","265685","HDBANK CN LÂM ĐỒNG (1365)","GHẾ VP MITO (MITO06A50M210BB3PC1)","MESH35","YL03",5,"","18/12/2026","","LR / DT","04/12/2026","KHSX 07/12","ĐÃ XUẤT SX",895000,4475000],
+        ["265437","265646","BẠCH KHỞI","Ghế VP M1101_D - 03 (M101D06A30NAG00BC2C0)","IW01","BL418",28,"","08/12/2026","10/12","DT","03/12/2026","KHSX 04/12","ĐÃ XUẤT SX",957407,26807396],
+        ["265437","265646","BẠCH KHỞI","Ghế VP M1085-03 (M08509A121M4385BTB3PC1)","IW01","BL418",17,"","08/12/2026","10/12","DT","03/12/2026","KHSX 04/12","ĐÃ XUẤT SX",1252778,21297226],
+        ["265397","265639","TECHCOMBANK BÌNH DƯƠNG","Ghế khách hàng có bánh xe GKH-02 (LVE02A00M1965CTB2AC2)","NANO 1-15","NANO 1-15",1,"xác nhận đổi mã code vải","08/12/2026","10/12","LR","02/12/2026","KHSX 07/12","ĐÃ XUẤT SX",4088778,4088778],
+        ["265457","265677","TECHCOMBANK TÂN CẢNG","Ghế khách hàng có bánh xe GKH-02 (LVE02A00M1965CTB2AC2)","NANO 1-15","NANO 1-15",1,"","10/12/2026","","LR","04/12/2026","KHSX 07/12","ĐÃ XUẤT SX",4088778,4088778],
+        ["265435","265730","TTC","Ghế VP JAVA-D (JVAD06A131M285CTB1CC2)","IW01","BL418",9,"","11/12/2026","","LR","08/12/2026","KHSX 09/12","ĐÃ XUẤT SX",1714000,15426000],
+        ["265436","265669","BẢO THUẬN","Ghế VP M1071 (M07109A63M285CB1AC1)","TV19","TV19",2,"","03/12/2026","10/12","DT","04/12/2026","KHSX 05/12","ĐÃ XUẤT SX",1378704,2757408],
+        ["265535","265752","ACB HỘI SỞ KHỐI TÀI CHÍNH","Ghế ADAM (ADM09A89M1365CTB2AC2)","MESH34","BL418",10,"","22/12/2026","","LR","08/12/2026","KHSX 09/12","ĐÃ XUẤT SX",2650000,26500000],
+        ["265393","265624","TRƯỜNG PHÁT","Ghế VP M1071 (M07109A63M285CB1AC1)","TV17","TV17",2,"","06/12/2026","","DT","02/12/2026","KHSX 03/12","ĐÃ XUẤT SX",1378704,2757408],
+        ["265393","265624","TRƯỜNG PHÁT","Ghế VP M1071 (M07109A63M285CB1AC1)","PVC873","PVC873",3,"","06/12/2026","","DT","02/12/2026","KHSX 03/12","ĐÃ XUẤT SX",1378704,4136112],
+        ["265457","265677","TECHCOMBANK TÂN CẢNG","Ghế VP JAVA-D (JVAD06A131M285CB5CC2)","MESH34","YL03",1,"","10/12/2026","","LR","04/12/2026","KHSX 07/12","ĐÃ XUẤT SX",1308481,1308481],
+        ["265138","265346","ACB CN VĨNH LONG","Ghế VP ERGO Chân Xoay Xanh Dương - không tay - ACB","AT69","AT69",5,"","27/11/2026","10/12","LR","13/11/2026","KHSX 26/11","ĐÃ XUẤT SX",2527000,12635000],
+        ["265138","265346","ACB CN VĨNH LONG","Ghế VP ERGO chân quỳ-xanh lá - ACB","AT67","AT67",20,"","27/11/2026","10/12","LR","13/11/2026","KHSX 26/11","ĐÃ XUẤT SX",2344000,46880000],
+        ["265138","265346","ACB CN VĨNH LONG","Ghế VP ERGO chân quỳ-xanh dương - ACB","AT69","AT69",20,"","27/11/2026","10/12","LR","13/11/2026","265384","ĐÃ XUẤT SX",2344000,46880000],
+        ["265387","265619","LUXVIE","Ghế VP M1071 (M07109A63M285CB1AC1)","PVCE031","PVCE031",1,"","05/12/2026","","LR","01/12/2026","KHSX 02/12","ĐÃ XUẤT SX",1378704,1378704]
+      ]
+    },
+    {
+      id: "kh_lr_dt_11_12", name: "Kế hoạch lắp ráp & đóng thùng 11/12", short: "LR & DT 11/12",
+      rows: [
+        ["265406","265674","TÍN HẢI PHƯƠNG","GHẾ VP M1007 (M00709A10M285CB5CC8)","NW01","NW01",5,"","05/12/2026","11/12","LR","04/12/2026","KHSX 05/12","ĐÃ XUẤT SX",1378704,6893520],
+        ["265426","265649","TẬP ĐOÀN ĐỨC TƯỜNG","Ghế VP M1090 (M09004A00NAG00BL42C0)-không bánh xe","EB39","EB39",4,"","09/12/2026","11/12","LR","03/12/2026","KHSX 05/12","ĐÃ XUẤT SX",1348500,5394000],
+        ["265490","265713","ĐLY LUXVIE","Ghế VP 1103 F (M10310A58M6510BB1AC1) - Có gác chân","MESH35","BL402",4,"","10/12/2026","11/12","LR","05/12/2026","KHSX 07/12","ĐÃ XUẤT SX",1422222,5688888],
+        ["265490","265713","ĐLY LUXVIE","Ghế VP M1103F (M10310A58M6585CB1AC1) - Có gác chân","MESH33","BL415",4,"","10/12/2026","11/12","LR","05/12/2026","KHSX 07/12","ĐÃ XUẤT SX",1422222,5688888],
+        ["265437","265646","BẠCH KHỞI","Ghế VP Benley 02 (BLY09A73M385CB1AC1)","PVC873","PVC873",2,"","08/12/2026","10/12","DT","03/12/2026","KHSX 04/12","ĐÃ XUẤT SX",4920300,9840600],
+        ["265405","265638","V&A","Ghế VP M1102_ T 01 (M102T10A147M260BB23PC8)","MESH37","BL411",10,"","12/12/2026","","LR","02/12/2026","KHSX 09/12","ĐÃ XUẤT SX",1080556,10805560],
+        ["265405","265638","V&A","Ghế VP M1102_ T 01 (M102T10A147M260BB23PC8)","MESH35","BL402",4,"","12/12/2026","","LR","02/12/2026","KHSX 09/12","ĐÃ XUẤT SX",1080556,4322224],
+        ["265405","265638","V&A","Ghế VP M1102_ T 01 (M102T10A147M260BB23PC8)","MESH33","BL415",8,"","12/12/2026","","LR","02/12/2026","KHSX 09/12","ĐÃ XUẤT SX",1080556,8644448]
+      ]
+    },
+    {
+      id: "kh_dl_07_12", name: "Kế hoạch SX Đại lý / Online (07/12 - 12/12)", short: "Đại lý 07-12/12",
+      rows: [
+        ["265378","265613","VIẾT VINH","Ghế VP Willy 07 (WLY707A10M465CTB5CC2)","CR 2-2","CR 2-2",9,"Cần giao 11/12","07/12/2026","11/12","LR","01/12/2026","KHSX 02/12","ĐÃ XUẤT SX",2579305,23213745],
+        ["265426","265649","TẬP ĐOÀN ĐỨC TƯỜNG","Ghế Cadca (CDA02A00NAG54BL98C0)","TV17","TV17",2,"Cần giao 11/12","09/12/2026","11/12","LR","03/12/2026","KHSX 05/12","ĐÃ XUẤT SX",6873000,13746000],
+        ["265438","265668","VIẾT VINH","Ghế VP Willy 07 (WLY707A10M465CTB5CC2)","CR 2-2","CR 2-2",5,"Cần giao 11/12","11/12/2026","","LR","04/12/2026","KHSX 05/12","ĐÃ XUẤT SX",2579305,12896525],
+        ["265499","265701","ĐLY TRUNG PHẠM","Ghế VP M1033 - 01 (M03309A62M185CB1AC1)","PVC873","PVC873",2,"Cần giao 11/12","11/12/2026","","LR","05/12/2026","KHSX 10/12","ĐÃ XUẤT SX",1788500,3577000],
+        ["265504","265737","ANH KIỆT","Bọc lại nệm ghế AIRFLEX X - 01 màu Lena 20","","LENA 20",1,"Ngày 11/12","09/12/2026","","","08/12/2026","KHSX 10/12 đã nhận nệm","",250000,250000],
+        ["265564","265777","THÀNH VIÊN","GHẾ M1092 (M09204A130NAG00BL31C0)-không bàn viết-không bánh xe","IW05(295-3)","5073-36",20,"Ngày 11/12","12/12/2026","","DT","09/12/2026","KHSX 10/12","ĐÃ XUẤT SX",839500,16790000],
+        ["265446","265657","CORSAIR MARINE INTERNATIONAL","Ghế MARS (MAS09A89M1385CB2AC2)","IW01","EB26",3,"Ngày 11/12","12/12/2026","","LR","03/12/2026","KHSX 05/12","ĐÃ XUẤT SX",4132000,12396000],
+        ["265567","265778","MINH TRIẾT","GHẾ VP M1007 (M00709A10M285CB1CC8)","TV14","TV14",15,"Ngày 11/12","12/12/2026","","DT","09/12/2026","KHSX 11/12","",1378704,20680560],
+        ["265428","265764","KHÁNH ĐĂNG","Ghế VP M1104-01 (M10410A30M1385CB1CC8)","IW05(295-3)","5001-5",1,"Ngày 11/12","13/12/2026","","DT","09/12/2026","KHSX 10/12","ĐÃ XUẤT SX",2401700,2401700],
+        ["265584","265793","LỘC HOÀ PHÁT","Ghế VP M1085 (M08510A121M4385CTB1CC8)","IW04","BL418",1,"TRÌNH MẪU","14/12/2026","","DT","10/12/2026","KHSX 11/12","",1576852,1576852],
+        ["265120","265331","GIA NGUYỄN NGUYÊN","Ghế Bar Labsit 01","BLACK-PLASTIC","BLACK-PLASTIC",3,"","19/11/2026","14/12","LR","12/11/2026","KHSX 10/12","ĐÃ XUẤT SX",2427250,7281750],
+        ["265099","265307","PHA LÊ","Ghế HANDLOVA 01 (HLV02A00M104G12BC17C0)","TV07","TV07",2,"","18/11/2026","14/12","DT","11/11/2026","KHSX 10/12","ĐÃ XUẤT SX",1925000,3850000],
+        ["265133","265339","ASPIREBRIDGE TRADING","Ghế VP Vito (VTO06A89M1385CB1CC2)","IW05(295-3)","AT62",1,"","30/11/2026","14/12","LR","13/11/2026","KHSX 10/12","ĐÃ XUẤT SX",3500000,3500000],
+        ["264991","265224","STOCK ĐẠI LÝ","GHẾ VP M1007 (M00709A10M285CB5CC8)","NW01","NW01",5,"","09/11/2026","","DT","05/11/2026","KHSX 23/11","ĐÃ XUẤT SX",1378704,6893520],
+        ["264991","265224","STOCK ĐẠI LÝ","GHẾ VP M1007 (M00709A10M285CB5CC8)","NW03","NW03",10,"","09/11/2026","","DT","05/11/2026","KHSX 23/11","ĐÃ XUẤT SX",1378704,13787040],
+        ["264991","265224","STOCK ĐẠI LÝ","GHẾ VP M1007 (M00709A10M285CB5CC8)","NW04","NW04",10,"","09/11/2026","","DT","05/11/2026","KHSX 23/11","ĐÃ XUẤT SX",1378704,13787040],
+        ["264991","265224","STOCK ĐẠI LÝ","GHẾ VP M1007 (M00709A10M285CB5CC8)","PVC873","PVC873",10,"","09/11/2026","","DT","05/11/2026","KHSX 23/11","ĐÃ XUẤT SX",1378704,13787040],
+        ["264999","265205","STOCK KHO ĐẠI LÝ","Ghế POP D (POD10A25M1410BB3PC1)","DTW-01","DTW-01",10,"","11/11/2026","","LR","05/11/2026","KHSX 27/11","ĐÃ XUẤT SX",1754630,17546300],
+        ["265391","265644","STOCK KHO ĐẠI LÝ","Ghế VP M1027-01 (M02709A63M485CB1AC1)","PVC873","PVC873",10,"","08/12/2026","","DT","03/12/2026","KHSX 04/12","ĐÃ XUẤT SX",2083333,20833330],
+        ["265391","265644","STOCK KHO ĐẠI LÝ","GHẾ VP M1027 (M02709A63M485CB1AC1)","TV19","TV19",10,"","08/12/2026","","DT","03/12/2026","KHSX 04/12","ĐÃ XUẤT SX",2083333,20833330],
+        ["264999","265205","STOCK KHO ĐẠI LÝ","Ghế ERGOMAX (EG101A89M10885CB1AC1) - có gác chân","DTW-01","DTW-01",5,"","11/11/2026","","LR","05/11/2026","KHSX 11/11 nệm đã về NM","ĐÃ XUẤT SX",2445370,12226850],
+        ["265361","265614","THIẾT KẾ XÂY DỰNG A&C","Ghế AIRFLEX D - 01 (AFD10A97M285CB5CC8)","IW01","BL418",1,"","15/12/2026","","LR","01/12/2026","KHSX 03/12","ĐÃ XUẤT SX",2025000,2025000],
+        ["265361","265614","THIẾT KẾ XÂY DỰNG A&C","Ghế VP M1085 (M08510A121M4385CTB1CC8)","IW01","BL418",20,"","15/12/2026","","LR","01/12/2026","KHSX 03/12","ĐÃ XUẤT SX",2475000,49500000],
+        ["265542","265747","CHỊ HÀ","TỰA ĐẦU GHẾ PREMIER BỌC VẢI BL418","","BL418",2,"","15/12/2026","","LR","08/12/2026","KHSX 11/12","",450000,900000],
+        ["265552","265772","PHI TUẤN","GHẾ VP M1016 (M01606A52M210BB3PC1)","MESH31","BL418",16,"","15/12/2026","","LR","09/12/2026","KHSX 10/12","ĐÃ XUẤT SX",860185,13762960],
+        ["265369","265702","WELLBYTES TECHNOLOGY","Ghế VP M1112_01 (M11210A30M6485CB1CC8)","IW01","DTW-1",8,"","16/12/2026","","LR","05/12/2026","KHSX 11/12","GIỮ NVL THIẾU NỆM",2557500,20460000],
+        ["265555","265776","TOÀN PHÚ","Ghế VP M1007-03 (M00705A10NAG00BC1C0)","TV07","TV07",1,"","16/12/2026","","DT","09/12/2026","KHSX 10/12","ĐÃ XUẤT SX",1048139,1048139],
+        ["265404","265637","YCHI","Ghế VP M1071 (M07109A63M285CB1AC1)","TV08","TV08",5,"Ngày 12/12","19/12/2026","","LR","02/12/2026","KHSX 03/12","ĐÃ XUẤT SX",1378704,6893520],
+        ["265551","265766","ĐÔNG GIA","Ghế VP M1112 D-01 (M112D10A30M6485CB1CC8)","DTW-1","DTW-1",7,"Ngày 12/12","19/12/2026","","LR","09/12/2026","KHSX 11/12","GIỮ NVL THIẾU NỆM",1682407,11776849],
+        ["265374","265631","LAVACO","Ghế VP M1087_D (M08706A30M185CB5CC8)","MESH31","BL418",8,"Ngày 12/12","23/12/2026","","LR","02/12/2026","KHSX 12/12","GIỮ NVL",2135000,17080000]
+      ]
+    },
+    {
+      id: "kh_dl_check_nvl", name: "Kế hoạch SX Đại lý / Online (Check NVL + Chờ Cont)", short: "Đại lý Check NVL",
+      rows: [
+        ["265578","265791","ASTA HEALTHCARE","Ghế VP M1066 (M06605A00NAG00BC39) - KHÔNG TAY, CHÂN SƠN ĐEN","PVC975J","PVC975J",6,"","21/12/2026","","LR","10/12/2026","chờ sơn chân lại","",997500,5985000],
+        ["265565","265788","HOÀNG PHÁT","Ghế VP M1101_T - 01 (M101T06A57M185CB5CC8)","MESH34","758-3",6,"","19/12/2026","","DT","10/12/2026","thiếu lưng","",1280556,7683336],
+        ["265575","265789","GIA PHONG","Ghế VP M1108-01 (M10810A73M485CB1AC1)","TV17","TV17",1,"","17/12/2026","","DT","10/12/2026","thiếu BĐK, foam 2047","",1600926,1600926],
+        ["265581","265792","PROFESCO","Ghế VP 1108-01 (M10810A73M385CB1AC1)","TV17","TV17",2,"","16/12/2026","","LR","10/12/2026","thiếu BĐK, foam 2047","",2470000,4940000],
+        ["265499","265701","ĐLY TRUNG PHẠM","GHẾ VP M1102_ D (M102D06A146M210BB3PC1)","IW01","BL418",25,"","19/12/2026","","LR","05/12/2026","PO 077","GIỮ NVL HẾT KHUNG LƯNG",765741,19143525],
+        ["265499","265701","ĐLY TRUNG PHẠM","GHẾ VP M1102_ D (M102D06A146NAG00BC3C0)","IW01","BL418",35,"","19/12/2026","","LR","05/12/2026","PO 077","GIỮ NVL HẾT KHUNG LƯNG, CHÂN QUỲ",797222,27902770],
+        ["265528","265735","THUẬN PHÁT","Ghế VP M1039 (M03905A32NAG00BC9C0)","PVC873","PVC873",17,"đã báo Sale điều chỉnh","12/12/2026","","DT","08/12/2026","thiếu Foam 63-1","GIỮ NVL THIẾU FOAM 63-1",1532407,26050919],
+        ["265539","265746","NGÂN HÀNG AGRIBANK","Ghế VP JAVA-X (JVAX06A132M285CB5CC2)","IW05","BL418",1,"","15/12/2026","","LR","08/12/2026","thiếu chân B5C","",2090000,2090000],
+        ["265428","265764","KHÁNH ĐĂNG","GHẾ VP M1102_ D (M102D06A146M285CB5CC8)","IW01","BL418",4,"đã báo Sale dời ngày GH vì thiếu NVL","13/12/2026","","DT","09/12/2026","Thiếu chân, lưng","",888889,3555556],
+        ["265428","265764","KHÁNH ĐĂNG","Ghế VP M1110 -X01 (M110X10A52M1385CB1CC8)","IW05","BL417",3,"đã báo Sale dời ngày GH vì thiếu NVL","13/12/2026","","DT","09/12/2026","chờ chị Sơn đổi Code ĐM lại","",1825000,5475000],
+        ["265428","265764","KHÁNH ĐĂNG","Ghế VP M1110 D-01 (M110D10A30M1385CB1CC8)","IW01","BL418",1,"đã báo Sale dời ngày GH vì thiếu NVL","13/12/2026","","DT","09/12/2026","thiếu khung lưng","",1251296,1251296],
+        ["265551","265766","ĐÔNG GIA","Ghế VP M1110 D-02 (M110D09A30M1385CB1CC8)","IW01","BL418",46,"","19/12/2026","","LR","09/12/2026","xin Hà Nội khung lưng","GIỮ NVL THIẾU KHUNG LƯNG",1440741,66274086],
+        ["265554","265769","HỒNG NAM","Ghế ARBON 01 (ABN02A00M1985CTB2AC2)","TV17","TV17",1,"","16/12/2026","","LR","09/12/2026","Thiếu BĐK, Shell lưng","GIỮ NVL THIẾU BĐK, SHELL",2540741,2540741],
+        ["265558","265773","LUXVIE","Ghế VP 1108-03 (M10805A32NAG00BC9C0)","TV19","TV19",3,"","15/12/2026","","LR","09/12/2026","Thiếu Foam 2047","GIỮ NVL THIẾU FOAM 2047",1280556,3841668],
+        ["265514","265774","BẠCH KHỞI","Ghế VP M1101_T - 02 (M101T06A125M110BB3PC1)","MESH32","BL417",4,"","15/12/2026","","DT","09/12/2026","Thiếu tay, lưng","GIỮ NVL THIẾU KHUNG LƯNG, TAY",1119444,4477776],
+        ["265559","265775","THÀNH VIÊN","Ghế VP M1101_D - 01 (M101D06A30M285CB5CC8)","IW01","BL418",2,"","14/12/2026","","DT","09/12/2026","thiếu chân B5C","",1200000,2400000],
+        ["265546","265751","YCHI","Ghế VP M1108_01 (M10810A73M485CB1AC1)","TV17","TV17",2,"","12/12/2026","","DT","08/12/2026","thiếu Foam, BĐK","",1600926,3201852],
+        ["265538","265748","TRANG TRÍ NỘI THẤT HÒA PHONG","Ghế VP Mandy_T02 (MDT09A89M1385CB1CC2)","IW01","BL418",5,"","15/12/2026","","LR","08/12/2026","Thiếu khung lưng","",2966500,14832500],
+        ["265543","265745","YUANTA VIỆT NAM","Lưng Nester bọc màu D1601","D1601","",1,"","15/12/2026","","LR","08/12/2026","Chờ KH giao nệm qua SR rồi chuyển về NM","",400000,400000],
+        ["265447","265684","TÍN HẢI PHƯƠNG","Ghế VP M1085 - 01 (M08510A121M4385CTB1CC8)","IW01","PVC873",5,"","09/12/2026","","LR","04/12/2026","hết Shell S36","GIỮ NVL thiếu s36",1576852,7884260],
+        ["265513","265719","LUXVIE","Ghế VP M1085 - 01 (M08510A121M4385CTB1CC8)","MESH32","5001-31",1,"","11/12/2026","","LR","07/12/2026","hết Shell S36","GIỮ NVL thiếu s36",1576852,1576852],
+        ["265511","265720","THU TRÚC","Ghế VP M1085 - 01 (M08510A121M4385CTB1CC8)","IW01","PVC873",3,"","10/12/2026","","DT","07/12/2026","hết Shell S36","GIỮ NVL thiếu s36",1576852,4730556],
+        ["265512","265721","THU TRÚC","Ghế VP M1102_D 04 (M102D10A146M285CB5CC8)","IW01","PVC873",5,"","10/12/2026","","DT","07/12/2026","thiếu lưng tay, phuộc","GIỮ NVL thiếu lưng tay",998148,4990740],
+        ["265387","265619","LUXVIE","Ghế VP 1108-01 (M10810A73M485CB1AC1)","TV19","TV19",2,"","05/12/2026","","LR","01/12/2026","hết Foam 2047","GIỮ NVL THIẾU FOAM 2047",1600926,3201852],
+        ["265409","265642","QT HOME","Ghế VP 1108-01 (M10810A73M485CB1AC1)","TV19","TV19",1,"","07/12/2026","","LR","03/12/2026","THIẾU FOAM 2047","GIỮ NVL THIẾU FOAM 2047",1600926,1600926],
+        ["265356","265595","BẠCH KHỞI","Ghế VP 1108-01 (M10810A73M485CB1AC1)","PVC873","PVC873",1,"","20/12/2026","","LR","28/11/2026","","GIỮ NVL THIẾU FOAM 2047",1600926,1600926],
+        ["265390","265643","STOCK KHO ĐẠI LÝ","Ghế VP 1108-01 (M10810A73M485CB1AC1)","PVC873","PVC873",20,"","08/12/2026","","DT","03/12/2026","THIẾU FOAM 2047","GIỮ NVL THIẾU FOAM 2047, BĐK",1600926,32018520],
+        ["265390","265643","STOCK KHO ĐẠI LÝ","Ghế VP 1108-01 (M10810A73M485CB1AC1)","TV19","TV19",20,"","08/12/2026","","DT","03/12/2026","THIẾU FOAM 2047","GIỮ NVL THIẾU FOAM 2047, BĐK",1600926,32018520],
+        ["265406","265630","TÍN HẢI PHƯƠNG","Ghế VP M1102_D02 (M102D06A146M210BB3PC1)","MESH31","PVC873",9,"","05/12/2026","","LR","02/12/2026","PO 077","",765741,6891669],
+        ["265436","265669","BẢO THUẬN","Ghế AIRFLEX T - 01 (ALT10A108M285CB5CC8)","IW05(295-3)","BL417",1,"","03/12/2026","","DT","04/12/2026","Thiếu tay, khung lưng","",1295370,1295370],
+        ["265374","265636","LAVACO","Ghế VP M1087_D (M08706A30M185CB5CC8)","MESH31","BL418",2,"","23/12/2026","","LR","02/12/2026","PO 069","GIỮ NVL THIẾU LƯNG, THIẾU CHÂN",2135000,4270000],
+        ["265385","265626","HOÀNG NGHIỆM MY","GHẾ VP M1102_ D (M102D06A146M210BB3PC1)","IW01","PVC873",1,"","06/12/2026","","DT","02/12/2026","PO 077","",765741,765741],
+        ["264992","265223","STOCK ĐẠI LÝ","GHẾ VP M1102_ D (M102D06A146M285CB5CC8)","IW01","BL418",20,"","09/11/2026","","DT","05/11/2026","PO 077","ĐÃ XUẤT SX",888889,17777780],
+        ["264992","265223","STOCK ĐẠI LÝ","Ghế VP M1102_D 04 (M102D10A146M285CB5CC8)","IW01","BL418",20,"","09/11/2026","","DT","05/11/2026","PO 077","ĐÃ XUẤT SX",998148,19962960],
+        ["264996","265207","STOCK KHO ĐẠI LÝ","Ghế SITWELL (SW101A89M10985CB1AC1) - có gác chân","DTW-03","DTW-03",5,"","10/11/2026","","LR","05/11/2026","PO 069","ĐÃ XUẤT SX",2599074,12995370],
+        ["264996","265207","STOCK KHO ĐẠI LÝ","Ghế SITWELL (SW101A89M10985CB1AC1) - có gác chân","DTW-01","DTW-01",5,"","10/11/2026","","LR","05/11/2026","PO 077","HẾT GHẾ",2599074,12995370],
+        ["264996","265296","STOCK KHO ĐẠI LÝ","Ghế SITWELL (SW101A89M10985CB1AC1) - có gác chân","DTW-03","DTW-03",5,"","10/11/2026","","LR","11/11/2026","PO 077","HẾT GHẾ",2599074,12995370],
+        ["264999","265205","STOCK KHO ĐẠI LÝ","Ghế ERGOMAX (EG101A89M10885CB1AC1) - có gác chân","DTW-03","DTW-03",10,"","11/11/2026","","LR","05/11/2026","PO 074","Giữ 18 bộ thiếu 1 nệm",2445370,24453700],
+        ["265404","265637","YCHI","Ghế VP M1102_ T 01 (M102T06A147M285CB5CC8)","MESH32","BL417",35,"","19/12/2026","","LR","02/12/2026","PO 069","GIỮ NVL THIẾU KHUNG LƯNG, THIẾU CHÂN",970370,33962950],
+        ["265389","265618","HOMEOFFICE","Ghế VP M1102_D02 (M102D06A146M210BB3PC1)","MESH33","PVC873",1,"","16/12/2026","","LR","01/12/2026","PO 077","GIỮ NVL THIẾU KHUNG LƯNG",765741,765741],
+        ["265305","265508","MỸ PHONG","GHẾ VP M1102_ D (M102D06A146M210BB3PC1)","MESH33","BL415",2,"","30/11/2026","","DT","25/11/2026","PO 077","GIỮ NVL THIẾU KHUNG LƯNG",742769,1485538],
+        ["265305","265508","MỸ PHONG","Ghế VP M1102_D04 (M102D10A146M285CB5CC8)","MESH33","BL415",1,"","30/11/2026","","DT","25/11/2026","PO 077","GIỮ NVL THIẾU KHUNG LƯNG",968204,968204],
+        ["265215","265437","ERGON","GHẾ VP M1102_ D (M102D06A146M285CB5CC8)","IW01","BL418",374,"","12/12/2026","","LR","19/11/2026","PO 066","CHƯA CÓ LK ĐỂ GIỮ",888889,332444486],
+        ["265361","265614","THIẾT KẾ XÂY DỰNG A&C","GHẾ VP M1102_ D (M102D06A146M285CB5CC8)","IW01","BL418",34,"","15/12/2026","","LR","01/12/2026","PO 077","GIỮ NVL THIẾU KHUNG LƯNG",1395000,47430000],
+        ["265375","265600","PHA LÊ","GHẾ VP M1102_ D (M102D06A146M210BB3PC1)","IW01","PVC873",2,"","05/12/2026","","DT","30/11/2026","PO 077","GIỮ NVL THIẾU KHUNG LƯNG",765741,1531482],
+        ["265090","265303","THIÊN KIM - BỆNH VIỆN 1500 GIƯỜNG","GHẾ QUẦY BV","PVC873","PVC873",85,"","10/12/2026","","LR","11/11/2026","PO 076","",700000,59500000],
+        ["265090","265303","THIÊN KIM - BỆNH VIỆN 1500 GIƯỜNG","GHẾ TỰA PHÒNG SẠCH","PVC873","PVC873",148,"","10/12/2026","","LR","11/11/2026","PO 076","GIỮ NVL THIẾU 2 BĐK, 21 PHUỘC, THIẾU SHELL LƯNG, SHELL NỆM",520000,76960000],
+        ["261802","261870","TOÀN CẦU","Ghế VP 1108-01 (M10810A73M385CB1AC1)","PVC873","PVC873",1,"LẤY STOCK GIAO TRƯỚC","08/05/2026","","DT","24/04/2026","KHSX 28/4","ĐÃ XUẤT SX",2150000,2150000],
+        ["264970","265188","TRUNG PHẠM RPB","Ghế VP M1102_D03 (M102D05A146NAG00BC3C0)","IW01","PVC873",10,"CHƯA CHỐT ĐH","07/11/2026","","LR","04/11/2026","","",797222,7972220],
+        ["264970","265188","TRUNG PHẠM RPB","GHẾ VP M1102_ D (M102D06A146M285CB5CC8)","IW01","PVC873",10,"CHƯA CHỐT ĐH","07/11/2026","","LR","04/11/2026","","Giữ NVL hết foam 1102",888889,8888890]
+      ]
+    },
+    {
+      id: "kh_da_07_12", name: "Kế hoạch SX Dự án (07/12 - 12/12)", short: "Dự án 07-12/12",
+      rows: [
+        ["265453","265676","ACB PGD BẠCH ĐẰNG","PHÍ BỌC LẠI LƯNG GHẾ ERGO CHÂN QUỲ - BỌC MÀU AT67","AT67","",3,"Cần giao 11/12","08/12/2026","","LR","04/12/2026","KHSX 05/12","Đã xuất SX",350000,1050000],
+        ["265453","265676","ACB PGD BẠCH ĐẰNG","PHÍ BỌC LẠI LƯNG GHẾ ERGO CHÂN QUỲ - BỌC MÀU AT69","AT69","",1,"Cần giao 11/12","08/12/2026","","LR","04/12/2026","KHSX 05/12","Đã xuất SX",350000,350000],
+        ["265045","265231","ACB CN CÀ MAU","Ghế LOVE - (LVE02A00M104G51B15AC16)","HH 96-40","HH 96-40",2,"Cần giao 11/12","20/11/2026","10/12","LR / DT","06/11/2026","KHSX 13/11","ĐÃ XUẤT SX",3583000,7166000],
+        ["265045","265231","ACB CN CÀ MAU","Ghế LOVE - (LVE02A00M19G21B10C0)","HH 96-41","HH 96-41",2,"Cần giao 11/12","20/11/2026","10/12","LR / DT","06/11/2026","KHSX 13/11","ĐÃ XUẤT SX",3583000,7166000],
+        ["264984","265184","HDBANK PGD KCN AMATA (LONG BÌNH TÂN) (1284)","GHẾ VP M1013 (M01305A67NAG00BC21C0)","PLASTIC-WHITE","YL03",10,"ok","19/11/2026","10/12","LR","04/11/2026","KHSX 26/11","Đã xuất SX",909000,9090000],
+        ["264984","265184","HDBANK PGD KCN AMATA (LONG BÌNH TÂN) (1284)","Ghế VP NESTER (NTR10A12M1385CB2AC2)","IW01","PVC031",1,"","19/11/2026","10/12","LR","04/11/2026","KHSX 18/11","Đã xuất SX",4850000,4850000],
+        ["265304","265537","HDBANK PGD TÂN PHONG (1339)","GHẾ VP M1013 (M01305A67NAG00BC21C0)","PLASTIC-WHITE","YL03",10,"ok","11/12/2026","10/12","LR","26/11/2026","KHSX 02/12","Đã xuất SX",909000,9090000],
+        ["265472","265715","VIB_QUẬN 10","Bọc lại ghế WILLY lưng thấp","E022","E022",7,"đã lấy ghế về, chờ giao hàng lấy tiếp SL còn lại về","15/12/2026","","LR","05/12/2026","KHSX 11/12 ghế về rồi","",700000,4900000],
+        ["265500","265700","VP","Ghế VP M1108-03 (M10805A00NAG00BC9C0)","TV17","TV17",9,"","11/12/2026","","LR / DT","05/12/2026","KHSX 11/12 xử lý cắt Foam 84 mè","ĐÃ XUẤT SX THIẾU FOAM 047",1476000,13284000],
+        ["265030","265417","SACOMBANK - KHUT TRUNG TÂM","Ghế LOVE - (LVE02A00M104G51B15AC16)","BR 11-5","BR 11-5",2,"","25/11/2026","12/12","LR","18/11/2026","KHSX 20/11","ĐÃ XUẤT SX",4410000,8820000],
+        ["265494","265693","SAIGON MARINA IFC","Ghế VP JASPER T (JPRT09A90M1385CB1CC2)","MESH34","YL08",1114,"SX NỆM TRƯỚC","12/12/2026","","LR","05/12/2026","đã xuất 1114 shell","xuất shell, foam ra trước",2690000,2996660000],
+        ["265443","265655","VCB","Ghế Cafe KOPIO (KPO05A00NAG00BC10C0)","PLASTIC-WHITE","QHGR-01",16,"","13/12/2026","","LR","03/12/2026","KHSX 05/12","Đã xuất SX",2329000,37264000],
+        ["265382","265612","ACB PGD GIA KIỆM","Ghế VP ARONA (ARA09A89M34G10B17C52)","1818-28 (AT69)","1818-28 (AT69)",1,"","14/12/2026","","LR","01/12/2026","KHSX 03/12","Đã xuất SX",3598000,3598000],
+        ["265420","265653","ACB PGD NGÃ BẢY SÀI GÒN","Ghế VP ERGO Chân Xoay Xanh Dương - không tay - ACB","AT69","AT69",6,"","14/12/2026","","LR","03/12/2026","KHSX 07/12","Đã xuất SX",2527000,15162000],
+        ["264862","265045","CHATEAU","Ghế VP SUNSTAR (SSR09W73YKG13NWC48)","PVC873","PVC873",2,"","28/11/2026","15/12","LR","27/10/2026","KHSX 05/12","Đã xuất SX",10900000,21800000],
+        ["264862","265045","CHATEAU","Ghế VP SUNSTAR (SSR10W73YKG13NWC48)","PVC873","PVC873",1,"","28/11/2026","15/12","LR","27/10/2026","KHSX 05/12","Đã xuất SX",11900000,11900000],
+        ["264862","265045","CHATEAU","Ghế WILLY (WIL09A10M485CB1CC2)","NW03","NW03",10,"","28/11/2026","15/12","LR","27/10/2026","KHSX 02/12","ĐÃ XUẤT SX",2338000,23380000],
+        ["264862","265045","CHATEAU","Ghế VP JASPER 03 (JPR09A89M1360BB22PC8)","MESH31","YL08",4,"","28/11/2026","15/12","LR","27/10/2026","KHSX 26/11","ĐÃ XUẤT SX",2338000,9352000],
+        ["265222","265457","CHIYA","GHẾ VP M1027 (M02709A63M485CB1AC1)","EB26","EB26",1,"","15/12/2026","","LR","20/11/2026","KHSX 30/11","ĐÃ XUẤT SX",3778000,3778000],
+        ["265222","265457","CHIYA","Ghế VP 1108-03 (M10805A32NAG00BC9C0)","TV19","TV19",11,"","15/12/2026","","LR","20/11/2026","KHSX 30/11","ĐÃ XUẤT SX",1597000,17567000],
+        ["265486","265703","VIKKIBANK GHẾ - PGD TÂN CHÂU C6B","GHẾ VP M1027 (M02709A63M485CB1AC1)","EB26","EB26",1,"","15/12/2026","","LR / DT","05/12/2026","KHSX 08/12","ĐÃ XUẤT SX THIẾU FOAM 63-1",3511000,3511000],
+        ["265484","265704","VIKKIBANK GHẾ - PGD BÌNH THẠNH - C6B","GHẾ VP M1027 (M02709A63M485CB1AC1)","EB26","EB26",1,"","15/12/2026","","LR","05/12/2026","KHSX 08/12","ĐÃ XUẤT SX THIẾU FOAM 63-1",3511000,3511000],
+        ["265483","265705","VIKKIBANK GHẾ - PGD ĐẦM DƠI - C6B","GHẾ VP M1027 (M02709A63M485CB1AC1)","EB26","EB26",1,"","15/12/2026","","LR / DT","05/12/2026","KHSX 08/12","ĐÃ XUẤT SX THIẾU FOAM 63-1",3511000,3511000],
+        ["265482","265706","VIKKIBANK GHẾ - PGD VỊ THANH - C6B","GHẾ VP M1027 (M02709A63M485CB1AC1)","EB26","EB26",1,"","15/12/2026","","LR / DT","05/12/2026","KHSX 08/12","ĐÃ XUẤT SX THIẾU FOAM 63-1",3511000,3511000],
+        ["265480","265707","VIKKIBANK GHẾ - PGD NƠ TRANG LONG - C6B","GHẾ VP M1027 (M02709A63M485CB1AC1)","EB26","EB26",1,"","15/12/2026","","LR","05/12/2026","KHSX 08/12","ĐÃ XUẤT SX THIẾU FOAM 63-1",3511000,3511000],
+        ["265478","265708","VIKKIBANK GHẾ - PGD SA ĐÉC - C6B","GHẾ VP M1027 (M02709A63M485CB1AC1)","EB26","EB26",1,"","15/12/2026","","LR / DT","05/12/2026","KHSX 08/12","ĐÃ XUẤT SX THIẾU FOAM 63-1",3511000,3511000],
+        ["265477","265709","VIKKIBANK GHẾ - PGD PHÚ HOÀ ĐÔNG - C6B","GHẾ VP M1027 (M02709A63M485CB1AC1)","EB26","EB26",1,"","15/12/2026","","LR","05/12/2026","KHSX 08/12","ĐÃ XUẤT SX THIẾU FOAM 63-1",3511000,3511000],
+        ["265475","265710","VIKKIBANK GHẾ - PGD VŨNG LIÊM - C6B","GHẾ VP M1027 (M02709A63M485CB1AC1)","EB26","EB26",1,"","15/12/2026","","LR / DT","05/12/2026","KHSX 08/12","ĐÃ XUẤT SX THIẾU FOAM 63-1",3511000,3511000],
+        ["265474","265711","VIKKIBANK GHẾ - PGDA HOÀI NHƠN - C6B","GHẾ VP M1027 (M02709A63M485CB1AC1)","EB26","EB26",1,"","15/12/2026","","LR / DT","05/12/2026","KHSX 08/12","ĐÃ XUẤT SX THIẾU FOAM 63-1",3511000,3511000],
+        ["265473","265712","VIKKIBANK GHẾ - PGD CÁI RĂNG - C6B","GHẾ VP M1027 (M02709A63M485CB1AC1)","EB26","EB26",1,"","15/12/2026","","LR / DT","05/12/2026","KHSX 08/12","ĐÃ XUẤT SX THIẾU FOAM 63-1",3511000,3511000],
+        ["265526","265734","MSB LONG XUYÊN","Ghế VP Active-D (ACD10A101M2865CB2AC2)","MESH31","BL418",1,"","11/12/2026","16/12","LR / DT","08/12/2026","KHSX 10/12","ĐÃ XUẤT SX",6350000,6350000],
+        ["265526","265734","MSB LONG XUYÊN","GHẾ VP JUPITER (JTR05A34NAG00BC2C0)","MESH31","BL418",11,"","11/12/2026","16/12","LR / DT","08/12/2026","KHSX 10/12","ĐÃ XUẤT SX",2058000,22638000],
+        ["265526","265734","MSB LONG XUYÊN","Ghế Cafe KOPIO 03 (KPO05A00NAG00GL81C0)","PLASTIC-WHITE","PLASTIC-WHITE",7,"Ngày 12/12","11/12/2026","","LR / DT","08/12/2026","thiếu NVL ghế","",1560000,10920000],
+        ["265549","265770","VINA LOGISTICS","BỌC LẠI TĂNG ĐỘ DÀY NỆM - Ghế M1039 - MÀU NỆM: PVC 873","","PVC873",8,"Ngày 12/12","16/12/2026","","LR","09/12/2026","lấy NVL của SO5284 ra làm","",700000,5600000],
+        ["265309","265718","RAL_TÙNG LÂM","Ghế VP FLORIA (FRA05A32NAG00BC9C0)","TAN BROWN COG 3-2","TAN BROWN COG 3-2",6,"Ngày 12/12","17/12/2026","","DT","05/12/2026","KHSX 08/12 thiếu Foam 63-1","đã xuất sx thiếu foam 63-1",3443375,20660250],
+        ["265527","265736","SẢN XUẤT THÚY PHƯƠNG - BIM GROUP PARK HYATT","Ghế VP Willy (WLY05A10NAG00BC1C0)","NW01","NW01",3,"Ngày 12/12","17/12/2026","","LR","08/12/2026","KHSX 09/12","ĐÃ XUẤT SX",2350000,7050000]
+      ]
+    },
+    {
+      id: "kh_da_14_19", name: "Kế hoạch SX Dự án (14/12 - 19/12)", short: "Dự án 14-19/12",
+      rows: [
+        ["265365","265590","VIKKIBANK GHẾ - PGD CHƯ SÊ","Ghế SABRINA (SRA02A00M100G51B15AC45)","758-17","758-17",2,"","10/12/2026","18/12","LR","28/11/2026","KHSX 04/12","ĐÃ XUẤT SX",2720000,5440000],
+        ["265365","265590","VIKKIBANK GHẾ - PGD CHƯ SÊ","GHẾ VP M1027 (M02709A63M485CB1AC1)","EB26","EB26",1,"","10/12/2026","18/12","LR","28/11/2026","KHSX 04/12","ĐÃ XUẤT SX",3511000,3511000],
+        ["265365","265590","VIKKIBANK GHẾ - PGD CHƯ SÊ","Ghế SABRINA (SRA02A00M100G51B15AC45)","5073-8","5073-36",7,"","10/12/2026","18/12","LR","28/11/2026","KHSX 04/12","ĐÃ XUẤT SX",2720000,19040000],
+        ["265365","265590","VIKKIBANK GHẾ - PGD CHƯ SÊ","Ghế SABRINA (SRA02A00M100G51B15AC45)","758-10","5073-36",2,"","10/12/2026","18/12","LR","28/11/2026","KHSX 04/12","ĐÃ XUẤT SX",2720000,5440000],
+        ["265365","265590","VIKKIBANK GHẾ - PGD CHƯ SÊ","Ghế VP M1101_D - 01 (M101D06A30M285CB5CC8)","IW01","BL418",1,"","10/12/2026","18/12","LR","28/11/2026","KHSX 04/12","ĐÃ XUẤT SX",1309000,1309000],
+        ["265365","265590","VIKKIBANK GHẾ - PGD CHƯ SÊ","Ghế VP M1101_D - 01 (M101D06A30M285CB5CC8)","JF295-3","BL418",5,"","10/12/2026","18/12","LR","28/11/2026","KHSX 04/12","ĐÃ XUẤT SX",1309000,6545000],
+        ["265365","265590","VIKKIBANK GHẾ - PGD CHƯ SÊ","Ghế VP M1101_D - 01 (M101D06A30M285CB5CC8)","JF295-3","YL08",22,"","10/12/2026","18/12","LR","28/11/2026","KHSX 04/12","ĐÃ XUẤT SX",1309000,28798000],
+        ["265365","265590","VIKKIBANK GHẾ - PGD CHƯ SÊ","Ghế VP M1101_D - 01 (M101D06A30M285CB5CC8)","JF295-3","BL404",5,"","10/12/2026","18/12","LR","28/11/2026","KHSX 04/12","ĐÃ XUẤT SX",1309000,6545000],
+        ["265365","265590","VIKKIBANK GHẾ - PGD CHƯ SÊ","Ghế VP M1101_D04 (M101D10A30M285CB5CC8)","JF295-1","BL418",3,"","10/12/2026","18/12","LR","28/11/2026","KHSX 04/12","ĐÃ XUẤT SX",1529000,4587000],
+        ["265365","265590","VIKKIBANK GHẾ - PGD CHƯ SÊ","Ghế SABRINA (SRA02A00M100G51B15AC45)","V01-BLUE","V01-BLUE",2,"","10/12/2026","18/12","LR","28/11/2026","KHSX 04/12","ĐÃ XUẤT SX",2720000,5440000],
+        ["265464","265678","HDBANK PGD TAM BÌNH (1365)","GHẾ VP M1013 (M01305A67NAG00BC21C0)","PLASTIC-WHITE","YL03",5,"ok","18/12/2026","","P trả lời sau","04/12/2026","KHSX 07/12","ĐÃ XUẤT SX",909000,4545000],
+        ["265464","265678","HDBANK PGD TAM BÌNH (1365)","GHẾ VP MITO (MITO06A50M210BB3PC1)","MESH35","YL03",9,"ok","18/12/2026","","P trả lời sau","04/12/2026","KHSX 07/12","ĐÃ XUẤT SX",895000,8055000],
+        ["265462","265680","HDBANK PGD BÀ RỊA (1365)","GHẾ VP M1022 (M02205A26NAG00BC7C0)","MESH35","YL03",10,"ok","18/12/2026","","LR","04/12/2026","KHSX 07/12","ĐÃ XUẤT SX",1154000,11540000],
+        ["265465","265686","HDBANK PGD TÂN BIÊN (1365)","GHẾ VP M1013 (M01305A67NAG00BC21C0)","PLASTIC-WHITE","YL03",7,"ok","18/12/2026","","LR","04/12/2026","KHSX 07/12","ĐÃ XUẤT SX",909000,6363000],
+        ["265366","265591","VIKKIBANK GHẾ - PGD BÌNH TÂY","Ghế VP M1101_D - 01 (M101D06A30M285CB5CC8)","JF295-3","BL418",4,"","18/12/2026","","LR","28/11/2026","KHSX 07/12","ĐÃ XUẤT SX",1309000,5236000],
+        ["265366","265591","VIKKIBANK GHẾ - PGD BÌNH TÂY","Ghế VP M1101_D - 01 (M101D06A30M285CB5CC8)","JF295-3","YL08",18,"","18/12/2026","","LR","28/11/2026","KHSX 07/12","ĐÃ XUẤT SX",1309000,23562000],
+        ["265366","265591","VIKKIBANK GHẾ - PGD BÌNH TÂY","Ghế VP M1101_D - 01 (M101D06A30M285CB5CC8)","JF295-3","BL404",6,"","18/12/2026","","LR","28/11/2026","KHSX 07/12","ĐÃ XUẤT SX",1309000,7854000],
+        ["265366","265591","VIKKIBANK GHẾ - PGD BÌNH TÂY","Ghế VP M1101_D04 (M101D10A30M285CB5CC8)","JF295-1","BL418",2,"","18/12/2026","","LR","28/11/2026","KHSX 07/12","ĐÃ XUẤT SX",1529000,3058000],
+        ["265366","265591","VIKKIBANK GHẾ - PGD BÌNH TÂY","Ghế SABRINA (SRA02A00M100G51B15AC45)","5073-8","5073-36",6,"","18/12/2026","","LR","28/11/2026","KHSX 07/12","ĐÃ XUẤT SX",2720000,16320000],
+        ["265366","265591","VIKKIBANK GHẾ - PGD BÌNH TÂY","Ghế SABRINA (SRA02A00M100G51B15AC45)","758-10","5073-36",1,"","18/12/2026","","LR","28/11/2026","KHSX 07/12","ĐÃ XUẤT SX",2720000,2720000],
+        ["265366","265591","VIKKIBANK GHẾ - PGD BÌNH TÂY","Ghế SABRINA (SRA02A00M100G51B15AC45)","V01-BLUE","V01-BLUE",2,"","18/12/2026","","LR","28/11/2026","KHSX 07/12","ĐÃ XUẤT SX",2720000,5440000],
+        ["265366","265591","VIKKIBANK GHẾ - PGD BÌNH TÂY","Ghế SABRINA (SRA02A00M100G51B15AC45)","758-17","758-17",2,"","18/12/2026","","LR","28/11/2026","KHSX 07/12","ĐÃ XUẤT SX",2720000,5440000],
+        ["265366","265591","VIKKIBANK GHẾ - PGD BÌNH TÂY","GHẾ VP M1027 (M02709A63M485CB1AC1)","EB26","EB26",1,"","18/12/2026","","LR","28/11/2026","KHSX 07/12","ĐÃ XUẤT SX",3511000,3511000],
+        ["265366","265591","VIKKIBANK GHẾ - PGD BÌNH TÂY","Ghế VP M1101_D - 01 (M101D06A30M285CB5CC8)","IW01","BL418",1,"","18/12/2026","","LR","28/11/2026","KHSX 07/12","ĐÃ XUẤT SX",1309000,1309000],
+        ["265367","265592","VIKKIBANK GHẾ - CN QUẬN 5 (ĐỢT 2)","GHẾ VP M1027 (M02709A63M485CB1AC1)","EB26","EB26",1,"","18/12/2026","","LR","28/11/2026","KHSX 07/12","ĐÃ XUẤT SX",3511000,3511000],
+        ["265367","265592","VIKKIBANK GHẾ - CN QUẬN 5 (ĐỢT 2)","Ghế VP M1101_D - 01 (M101D06A30M285CB5CC8)","JF295-3","YL08",22,"","18/12/2026","","LR","28/11/2026","KHSX 07/12","ĐÃ XUẤT SX",1309000,28798000],
+        ["265367","265592","VIKKIBANK GHẾ - CN QUẬN 5 (ĐỢT 2)","Ghế VP M1101_D - 01 (M101D06A30M285CB5CC8)","JF295-3","BL404",7,"","18/12/2026","","LR","28/11/2026","KHSX 07/12","ĐÃ XUẤT SX",1309000,9163000],
+        ["265367","265592","VIKKIBANK GHẾ - CN QUẬN 5 (ĐỢT 2)","Ghế VP M1101_D04 (M101D10A30M285CB5CC8)","JF295-1","BL418",2,"","18/12/2026","","LR","28/11/2026","KHSX 07/12","ĐÃ XUẤT SX",1529000,3058000],
+        ["265367","265592","VIKKIBANK GHẾ - CN QUẬN 5 (ĐỢT 2)","Ghế SABRINA (SRA02A00M100G51B15AC45)","5073-8","5073-36",2,"","18/12/2026","","LR","28/11/2026","KHSX 07/12","ĐÃ XUẤT SX",2720000,5440000],
+        ["265367","265592","VIKKIBANK GHẾ - CN QUẬN 5 (ĐỢT 2)","Ghế SABRINA (SRA02A00M100G51B15AC45)","758-17","758-17",2,"","18/12/2026","","LR","28/11/2026","KHSX 07/12","ĐÃ XUẤT SX",2720000,5440000],
+        ["265507","265753","ISKEFE OFFICE","Ghế VP Willy 07 (WLY707A10M465CTB1CC2)","TV19","TV19",2,"","20/12/2026","","LR","08/12/2026","KHSX 09/12","ĐÃ XUẤT SX",2668000,5336000],
+        ["265570","265790","VP","Ghế VP M1101_D - 01 (M101D06A30M285CTB1CC8)","MESH31","YL09",8,"","20/12/2026","","LR","10/12/2026","KHSX 14/12","",1504000,12032000],
+        ["265376","265617","DENEAST HCM","Ghế VP REX 04 (REX09A89M1360BB22PC8)","MESH32","BL417",14,"","20/12/2026","","LR","01/12/2026","thiếu ốp","GIỮ NVL THIẾU ỐP 630",2225000,31150000],
+        ["265424","265645","VIKKIBANK - 130 PHAN ĐĂNG LƯU (LẦU 2)","Ghế VP M1101_T - 01 (M101T06A125M185CB5CC8)","MESH34","BL417",30,"","20/12/2026","19/12","LR","03/12/2026","thiếu tay, lưng","GIỮ NVL THIẾU 13 khung lưng, 13 tay",1362000,40860000],
+        ["265424","265645","VIKKIBANK - 130 PHAN ĐĂNG LƯU (LẦU 2)","Ghế SABRINA (SRA02A00M100G51B15AC45)","5073-8","5073-36",1,"","20/12/2026","19/12","LR","03/12/2026","KHSX 10/12","ĐÃ XUẤT SX",2640000,2640000],
+        ["265424","265645","VIKKIBANK - 130 PHAN ĐĂNG LƯU (LẦU 2)","Ghế SABRINA (SRA02A00M100G51B15AC45)","V01-BLUE","V01-BLUE",1,"","20/12/2026","19/12","LR","03/12/2026","KHSX 10/12","ĐÃ XUẤT SX",2640000,2640000],
+        ["265424","265645","VIKKIBANK - 130 PHAN ĐĂNG LƯU (LẦU 2)","Ghế Zabi 01 (ZBI02A00NAG00BL49C0)","758-17","758-17",6,"","20/12/2026","19/12","LR","03/12/2026","KHSX 10/12","ĐÃ XUẤT SX",1512000,9072000],
+        ["265424","265645","VIKKIBANK - 130 PHAN ĐĂNG LƯU (LẦU 2)","Ghế VP M1086 (M08606A123M285CB5CC8)","MESH34","BL417",13,"","20/12/2026","19/12","LR","03/12/2026","KHSX 10/12","ĐÃ XUẤT SX",1413000,18369000],
+        ["265424","265645","VIKKIBANK - 130 PHAN ĐĂNG LƯU (LẦU 2)","Ghế VP M1086_T (M086T06A123M285CB5CC8)","MESH34","BL404",8,"","20/12/2026","19/12","LR","03/12/2026","KHSX 10/12","ĐÃ XUẤT SX",1413000,11304000],
+        ["265424","265645","VIKKIBANK - 130 PHAN ĐĂNG LƯU (LẦU 2)","Ghế VP M1101_D04 (M101D10A30M285CB5CC8)","JF295-1","BL418",2,"","20/12/2026","19/12","LR","03/12/2026","KHSX 11/12","GIỮ NVL",1810000,3620000],
+        ["264763","264925","VP RỒNG ÂU LẠC","Ghế Miazo 03 (MZO05A115NAG00BC98C0)","TV30","TV30",32,"SX ghế trước","20/11/2026","","DT","20/10/2026","KHSX 07/12 Thiếu tay A115, chân","ĐÃ XUẤT SX THIẾU TAY + CHÂN QUỲ",3914000,125248000],
+        ["264763","264925","VP RỒNG ÂU LẠC","Ghế Miazo 02 (MZO09A115M665CTB2AC2)","TV30","TV30",1,"SX ghế trước","20/11/2026","","DT","20/10/2026","KHSX 07/12 Thiếu tay A115","ĐÃ XUẤT SX THIẾU TAY A115",6695000,6695000],
+        ["265248","265470","Q4","Ghế Zabi 03 (ZBI02A00NAG00BL47C0) - chân gỗ","TV08","TV08",6,"","22/12/2026","25/12","LR","20/11/2026","KHSX 02/12","ĐÃ XUẤT SX",1550000,9300000],
+        ["265206","265652","VLAST","Ghế MANDY D (MDD10A89M1360BB22PC8)","IW01","BL418",3,"","22/12/2026","","LR","03/12/2026","KHSX 14/12","GIỮ NVL",3410000,10230000],
+        ["265541","265755","VIKKIBANK GHẾ","Ghế VP M1112 (M11210A30M6485CB1CC8)","IW01","NW41",2,"","22/12/2026","","LR","08/12/2026","KHSX 14/12","GIỮ NVL",1790000,3580000],
+        ["265540","265756","VIKKIBANK GHẾ","Ghế VP M1112 (M11210A30M6485CB1CC8)","IW01","NW41",2,"","22/12/2026","","LR","08/12/2026","KHSX 14/12","GIỮ NVL",1790000,3580000],
+        ["265536","265750","VIKKIBANK GHẾ","Ghế VP M1112 (M11210A30M6485CB1CC8)","IW01","NW41",1,"","22/12/2026","","LR","08/12/2026","KHSX 14/12","GIỮ NVL",1790000,1790000],
+        ["265260","265485","HSC","Ghế Ottawa (OWA10A12M685CTB1AC3)","PVC873","PVC873",4,"","25/12/2026","","LR","23/11/2026","KHSX 14/12","GIỮ NVL",4843000,19372000],
+        ["264924","265260","SÂN BAY LONG THÀNH","Ghế VP Texas (TXS07A11M185CB1CC2)","LENA 02","LENA 01",250,"","30/11/2026","","LR","07/11/2026","KHSX 17/11","ĐÃ XUẤT SX",2100000,525000000],
+        ["265246","265460","BIDV","Ghế VP M1039 (M03905A32NAG00BC9C0)","PVC873","PVC873",20,"","30/12/2026","","LR","20/11/2026","KHSX 14/12","GIỮ NVL THIẾU FOAM 63-1",2135000,42700000],
+        ["265421","265654","THACO BẮC TÂN UYÊN","GHẾ VP M1009 (M00906A72M110BB3PC1)","MESH31","BL418",28,"","14/01/2027","","LR","03/12/2026","KHSX 10/12","ĐÃ XUẤT SX",1390000,38920000]
+      ]
+    },
+    {
+      id: "kh_da_check_nvl", name: "Kế hoạch SX Dự án (Check NVL + Chờ Cont)", short: "Dự án Check NVL",
+      rows: [
+        ["265469","265716","VIB_QUẬN 10","Ghế chân quỳ VIB (VIB05A14NAG00BC52C0)","GENUS #0084","GENUS #0084",4,"","26/12/2026","","LR","05/12/2026","","THIẾU KHUNG LƯNG, CHÂN QUỲ, ỐP",6000000,24000000],
+        ["263339","263501","VP INCONS","BỌC NỆM GHẾ M1112","","NW43",37,"","","11/12","","","KHSX 09/12","ĐÃ XUẤT SX",0,0],
+        ["265424","265645","VIKKIBANK - 130 PHAN ĐĂNG LƯU (LẦU 2)","GHẾ VP M1027 (M02709A63M485CB1AC1)","EB26","EB26",1,"","20/12/2026","19/12","LR","03/12/2026","thiếu Foam 63-1","GIỮ NVL THIẾU FOAM 63-1",3880000,3880000],
+        ["265472","265797","VIB_QUẬN 10","Bọc lại ghế WILLY lưng thấp","E022","E022",8,"CHỜ LẤY GHẾ VỀ","15/12/2026","","LR","05/12/2026","","",700000,5600000],
+        ["265481","265718","VIKKIBANK GHẾ - PGD TẠ UYÊN","GHẾ VP M1027 (M02709A63M485CB1AC1)","EB26","EB26",1,"","15/12/2026","","LR","07/12/2026","thiếu Phuộc, hết Foam 63-1","GIỮ NVL THIẾU BĐK FOAM 63-1",0,0],
+        ["265416","265726","VIKKIBANK GHẾ - PGD HẬU NGHĨA","GHẾ VP M1027 (M02709A63M485CB1AC1)","EB26","EB26",1,"","15/12/2026","","LR / DT","07/12/2026","thiếu Phuộc, hết Foam 63-1","GIỮ NVL THIẾU BĐK FOAM 63-1",3511000,3511000],
+        ["265417","265731","SACOMBANK MINH KHAI","Ghế LOVE - (LVE02A00M104G51B15AC16)","BR 11-5","BR 11-5",2,"","20/12/2026","","LR","08/12/2026","thiếu 1 ghế","",4410000,8820000],
+        ["265417","265731","SACOMBANK MINH KHAI","Ghế Taican-01 (TCN09A150M8565CTB1CC2)","SIMILY 666","SIMILY 666",2,"CHỜ CHỐT MÀU VẢI","20/12/2026","","LR","08/12/2026","thiếu BĐK, tay, lưng","",5900000,11800000],
+        ["265520","265732","VIKKIBANK GHẾ - CN QUẬN 5","GHẾ VP M1027 (M02709A63M485CB1AC1)","EB26","EB26",1,"","22/12/2026","","LR","08/12/2026","thiếu Foam 63-1","GIỮ NVL THIẾU BĐK FOAM 63-1",3511000,3511000],
+        ["265520","265732","VIKKIBANK GHẾ - CN QUẬN 5","Ghế VP M1101_D - 01 (M101D06A30M285CB5CC8)","JF295-3","YL08",26,"","22/12/2026","","LR","08/12/2026","thiếu 3 chân","GIỮ NVL THIẾU CHÂN",1309000,34034000],
+        ["265520","265732","VIKKIBANK GHẾ - CN QUẬN 5","Ghế SABRINA (SRA02A00M100G51B15AC45)","5073-8","5073-36",1,"","22/12/2026","","LR","08/12/2026","thiếu BĐK","GIỮ NVL THIẾU BĐK",2720000,2720000],
+        ["265520","265732","VIKKIBANK GHẾ - CN QUẬN 5","Ghế SABRINA (SRA02A00M100G51B15AC45)","758-10","5073-36",1,"","22/12/2026","","LR","08/12/2026","thiếu BĐK","GIỮ NVL THIẾU BĐK",2720000,2720000],
+        ["265520","265732","VIKKIBANK GHẾ - CN QUẬN 5","Ghế SABRINA (SRA02A00M100G51B15AC45)","758-17","758-17",1,"","22/12/2026","","LR","08/12/2026","thiếu BĐK","GIỮ NVL THIẾU BĐK",2720000,2720000],
+        ["265521","265733","VIKKIBANK GHẾ - PGD KIÊN GIANG","GHẾ VP M1027 (M02709A63M485CB1AC1)","EB26","EB26",1,"","30/12/2026","","LR","08/12/2026","thiếu Foam 63-1","GIỮ NVL THIẾU BĐK, THIẾU FOAM 63-1",3511000,3511000],
+        ["265521","265733","VIKKIBANK GHẾ - PGD KIÊN GIANG","Ghế VP M1101_D - 01 (M101D06A30M285CB5CC8)","JF295-3","YL08",28,"","30/12/2026","","LR","08/12/2026","thiếu chân B5C","GIỮ NVL THIẾU CHÂN",1309000,36652000],
+        ["265521","265733","VIKKIBANK GHẾ - PGD KIÊN GIANG","Ghế VP M1101_D - 01 (M101D06A30M285CB5CC8)","JF295-3","BL404",11,"","30/12/2026","","LR","08/12/2026","thiếu chân B5C","GIỮ NVL THIẾU CHÂN",1309000,14399000],
+        ["265521","265733","VIKKIBANK GHẾ - PGD KIÊN GIANG","Ghế SABRINA (SRA02A00M100G51B15AC45)","5073-8","5073-36",2,"","30/12/2026","","LR","08/12/2026","thiếu BĐK","GIỮ NVL THIẾU BĐK",2720000,5440000],
+        ["265521","265733","VIKKIBANK GHẾ - PGD KIÊN GIANG","Ghế SABRINA (SRA02A00M100G51B15AC45)","V01-BLUE","V01-BLUE",1,"","30/12/2026","","LR","08/12/2026","thiếu BĐK","GIỮ NVL THIẾU BĐK",2720000,2720000],
+        ["265521","265733","VIKKIBANK GHẾ - PGD KIÊN GIANG","Ghế SABRINA (SRA02A00M100G51B15AC45)","758-17","758-17",1,"","30/12/2026","","LR","08/12/2026","thiếu BĐK","GIỮ NVL THIẾU BĐK",2720000,2720000],
+        ["265532","265749","VIKKIBANK GHẾ - KHO BÌNH CHÁNH","Ghế VP M1101_D - 01 (M101D06A30M285CB5CC8)","JF295-3","YL08",2,"","22/12/2026","","LR","08/12/2026","thiếu chân B5C","GIỮ NVL THIẾU CHÂN",1560000,3120000],
+        ["265274","265779","SÂN BAY PHÚ QUỐC","Ghế VP M1101_D - 01 (M101D06A30M285CB5CC8)","MESH31","YL09",831,"","09/01/2026","","LR / DT","09/12/2026","Thiếu tay a30, khung lưng, chân, phuộc","THIẾU KHUNG LƯNG, TAY A30, PHUỘC, CHÂN",1365000,1134315000],
+        ["265274","265779","SÂN BAY PHÚ QUỐC","Ghế VP M1110 -X01 (M110X10A52M1385CB1CC8)","MESH32","YL08",45,"đợi chị Sơn đổi Code lên ĐM lại","09/01/2026","","LR / DT","09/12/2026","thiếu Phuộc","",1750000,78750000],
+        ["265274","265779","SÂN BAY PHÚ QUỐC","GHẾ M1119-02 (M11905A00NAG00BC18C0)","WHITE-PLASTIC","BL405",148,"","09/01/2026","","LR / DT","09/12/2026","thiếu ốp nệm ghế YUN, khung lưng, chân","THIẾU LƯNG, CHÂN, ỐP",840000,124320000],
+        ["265274","265779","SÂN BAY PHÚ QUỐC","Ghế ARBON 01 (ABN02A00M19G12BC17C0)","TV19","TV19",17,"","09/01/2026","","LR / DT","09/12/2026","thiếu BĐK, shell lưng","THIẾU BĐK, SHELL LƯNG, CHÂN",2607000,44319000],
+        ["265274","265779","SÂN BAY PHÚ QUỐC","Ghế Boyz (BOZ10A73M365CTB1AC3)","TV19","TV19",2,"đợi chị Sơn đổi Code lên ĐM lại","09/01/2026","","LR / DT","09/12/2026","chờ ĐM","",5690000,11380000],
+        ["265274","265779","SÂN BAY PHÚ QUỐC","Ghế Momo - (MMO06A00M5010BB45C2)","IW06","BL405",58,"","09/01/2026","","LR / DT","09/12/2026","thiếu ghế","THIẾU GHẾ",2456000,142448000],
+        ["265533","265754","ACB PGD NGUYỄN ẢNH THỦ","Ghế VP ERGO Chân Xoay Xanh Dương - không tay - ACB","AT69","AT69",4,"","22/12/2026","","LR","08/12/2026","THIẾU ỐP 627","",2527000,10108000],
+        ["265399","265625","ACB CN BÌNH DƯƠNG","Lưng ghế ERGO chân xoay xanh dương - AT69","AT69","",1,"","05/12/2026","","LR","02/12/2026","","Đã xuất SX",700000,700000],
+        ["265399","265625","ACB CN BÌNH DƯƠNG","PHÍ BỌC LẠI NỆM GHẾ ERGO CHÂN XOAY - BỌC MÀU AT69","","AT69",1,"KTRA LẤY GHẾ","05/12/2026","","LR","02/12/2026","","",350000,350000],
+        ["265222","265457","CHIYA","Ghế VP M1110 D-01 (M110D10A30M1385CB1CC8)","MESH31","BL418",5,"","15/12/2026","","LR","20/11/2026","CHUYỂN KHO HN","",1948000,9740000],
+        ["265223","265459","CHIYA","Ghế VP M1110 D-01 (M110D10A30M1385CB1CC8)","MESH31","BL418",4,"","20/12/2026","","LR","20/11/2026","CHUYỂN KHO HN","",1948000,7792000],
+        ["264943","265140","SACOMBANK CẦN THƠ","Ghế Taican-01 (TCN09A150M8565CTB1CC2)","SIMILY 666","SIMILY 666",1,"chờ KH chốt lại mẫu","13/11/2026","","LR / DT","31/10/2026","KHSX 06/11","ĐÃ XUẤT SX",5900000,5900000],
+        ["264828","265089","SACOMBANK - KHUT TÂN BÌNH","Ghế Taican-01 (TCN09A150M8565CTB1CC2)","SIMILY 666","SIMILY 666",2,"chờ KH chốt lại mẫu","17/11/2026","","LR","29/10/2026","KHSX 09/11","ĐÃ XUẤT SX",5900000,11800000],
+        ["265030","265417","SACOMBANK - KHUT TRUNG TÂM","Ghế Taican-01 (TCN09A150M8565CTB1CC2)","SIMILY 666","SIMILY 666",2,"chờ KH chốt lại mẫu","25/11/2026","","LR","18/11/2026","VN 483","",5900000,11800000],
+        ["265091","265299","MIC","GHẾ VP M1102_ D (M102D06A146M285CTB5CC8)","MESH31","TV18",10,"","28/11/2026","","LR","11/11/2026","PO 069","ĐÃ XUẤT SX (CÒN THIẾU 10 LƯNG)",1271000,12710000],
+        ["265467","265694","SOVICO GROUP","Ghế VP NESTER (NTR10A12M1385CB2AC2)","MESH34","BL418",6,"","15/12/2026","","LR","05/12/2026","PO 063 - DAWON 20/12","",4850000,29100000],
+        ["265279","265497","HDBANK HỘI SỞ","Ghế VP NESTER (NTR10A12M1385CB2AC2)","IW01","PVC031",2,"","26/11/2026","08/12","LR","25/11/2026","PO 063 - DAWON","ĐÃ XUẤT SX",4850000,9700000],
+        ["265379","265616","PHOENIX CONTACT","GHẾ VP M1102_ D (M102D06A146M285CTB5CC8)","IW01","BL418",6,"","19/12/2026","","LR","01/12/2026","PO 077","GIỮ NVL HẾT LƯNG, CHÂN",1271000,7626000],
+        ["265379","265616","PHOENIX CONTACT","Ghế VP M1106 D -01 (M106D10A30M185CB1CC8)","IW01","BL418",14,"","19/12/2026","","LR","01/12/2026","PO 077","GIỮ NVL KIỂM TRA TỰA ĐẦU",2132000,29848000],
+        ["265454","265682","DANA PO097","GHẾ TURINO (TRO02A00M1965CB2AC2)","AT69","AT69",23,"","18/12/2026","","DT","04/12/2026","PO 082","GIỮ NVL THIẾU KHUNG LƯNG, BĐK",3640000,83720000],
+        ["265463","265683","PHƯƠNG KHANG","Ghế VP M1087_D (M08706A30M185CB5CC8)","IW01","BL418",95,"","20/12/2026","","LR","04/12/2026","PO 082","GIỮ NVL CÒN THIẾU KHUNG LƯNG, CHÂN GHẾ",2379000,226005000],
+        ["265351","265576","VIETINBANK","Ghế VP M1102_D03 (M102D05A146NAG00BC3C0)","MESH31","BL418",18,"","14/12/2026","","LR / DT","27/11/2026","PO 066","GIỮ NVL thiếu khung lưng, thiếu 13 chân quỳ",903000,16254000],
+        ["264568","264711","VIKKIBANK - CN QUẬN 3 - PGD NGUYỄN CHÍ THANH","Ghế VP JASPER T (JPRT10A90M1385CB1CC2)","MESH34","BL415",48,"","08/11/2026","","DT","08/10/2026","PO 073","Giữ 45 lưng thiếu 3 lưng, 38 BĐK M13, hết tựa đầu",2800000,134400000],
+        ["265297","265535","HDBANK CN THỦ ĐỨC (HIỆP PHÚ CŨ) 1339","Ghế VP NESTER (NTR10A12M1385CB2AC2)","IW01","PVC031",1,"","09/12/2026","","LR","26/11/2026","PO 063 - DAWON 20/12","GIỮ NVL THIẾU KHUNG LƯNG, PHUỘC",4850000,4850000],
+        ["265301","265533","HDBANK PGD ĐỨC HÒA (1339)","GHẾ VP M1022 (M02205A26NAG00BC7C0)","MESH35","YL03",1,"HỦY LỆNH SX","11/12/2026","","LR / DT","26/11/2026","","GIỮ NVL",1154000,1154000],
+        ["265301","265533","HDBANK PGD ĐỨC HÒA (1339)","GHẾ VP MITO (MITO06A50M210BB3PC1)","MESH35","YL03",6,"HỦY LỆNH SX","11/12/2026","","LR / DT","26/11/2026","","GIỮ NVL",895000,5370000],
+        ["265301","265533","HDBANK PGD ĐỨC HÒA (1339)","Ghế VP NESTER (NTR10A12M1385CB2AC2)","IW01","PVC031",1,"HỦY LỆNH SX","11/12/2026","","LR / DT","26/11/2026","PO 063 - DAWON 20/12","GIỮ NVL THIẾU KHUNG LƯNG, PHUỘC",4850000,4850000],
+        ["265306","265539","HDBANK PGD TÂY SƠN (1339)","GHẾ VP MITO (MITO06A50M210BB3PC1)","MESH35","YL03",4,"HỦY LỆNH SX","11/12/2026","","LR / DT","26/11/2026","","GIỮ NVL",895000,3580000],
+        ["265306","265539","HDBANK PGD TÂY SƠN (1339)","Ghế VP NESTER (NTR10A12M1385CB2AC2)","IW01","PVC031",1,"","11/12/2026","","LR / DT","26/11/2026","PO 063 - DAWON 20/12","GIỮ NVL THIẾU KHUNG LƯNG, PHUỘC",4850000,4850000],
+        ["265222","265457","CHIYA","GHẾ VP M1102_ D (M102D06A146M210BB3PC1)","MESH31","BL418",12,"","15/12/2026","","LR","20/11/2026","PO 066","thiếu lưng",1130000,13560000],
+        ["265223","265459","CHIYA","GHẾ VP M1102_ D (M102D06A146M210BB3PC1)","MESH31","BL418",18,"","20/12/2026","","LR","20/11/2026","PO 066","",1130000,20340000],
+        ["260992","261067","TÔN ĐÔNG Á","Ghế VP M1110 D-02 (M110D09A30M1385CB1CC8)","IW01","BL418",34,"","20/03/2026","","LR","09/03/2026","","ĐÃ XUẤT SX (XUẤT 40 CHÂN)",0,0],
+        ["260992","264543","TÔN ĐÔNG Á","Ghế VP M1110 D-01 (M110D10A30M1385CB1CC8)","IW01","BL418",46,"","20/03/2026","","LR","09/03/2026","","ĐÃ XUẤT SX (lấy C8 của Vikky)",1665000,76590000],
+        ["260992","261067","TÔN ĐÔNG Á","Ghế ALMELO (GLA02A00NAG00BL80C0)","LS28-9","LS28-9",5,"đổi màu vải","20/03/2026","","LR","09/03/2026","","GH THIẾU VẢI",3775000,18875000],
+        ["260992","261067","TÔN ĐÔNG Á","Ghế CATDA (CDA02A00NAG00BL98C05)","LS28-9","LS28-9",2,"đổi màu vải","20/03/2026","","LR","09/03/2026","","GH THIẾU CHÂN GHẾ + MÂM CHÂN",6280000,12560000],
+        ["260992","261067","TÔN ĐÔNG Á","Ghế DETVA (DVA02A00M102G53B20CC46)","5073-8","5073-8",22,"","20/03/2026","","LR","09/03/2026","","ĐÃ XUẤT SX",1991000,43802000],
+        ["260992","261067","TÔN ĐÔNG Á","Ghế VP M1110 D-02 (M110D09A30M1385CB1CC8)","IW01","BL418",5,"","20/03/2026","","LR","09/03/2026","","ĐÃ XUẤT SX",1575000,7875000],
+        ["260992","261067","TÔN ĐÔNG Á","Ghế Zabi 02 (ZBI02A00NAG00BL46C1)","PVC873","LS27-58",12,"","20/03/2026","","LR","09/03/2026","","ĐÃ XUẤT SX",1751000,21012000],
+        ["255093","255293","VCB - GHẾ HỘI SỞ","Ghế VP Rex_04 (REX09A11M1385CB5CC8)","MESH31","QT025",50,"","18/12/2025","","LR","06/11/2025","","LÀ CÓ ĐẶT HÀNG KHÔNG?",2495000,124750000],
+        ["265111","265320","HDBANK PGD QUYẾT THẮNG (1302)","Ghế VP NESTER (NTR10A12M1385CB2AC2)","IW01","PVC031",1,"OK","25/11/2026","","LR","12/11/2026","PO 063 - DAWON 20/12","GIỮ NVL THIẾU KHUNG LƯNG, PHUỘC",4850000,4850000],
+        ["265260","265485","HSC","Ghế VP MANDY_T 01 (MDT10A79M1385CB1CC2)","IW05(295-3)","BL417",29,"","25/12/2026","","LR","23/11/2026","pending","",2687000,77923000],
+        ["265267","265477","SABECO","GHẾ YOO 03 - MÀU BL417","BL417","BL417",4,"","31/12/2026","","LR","21/11/2026","PO 080","",1560000,6240000]
+      ]
+    }
+  ];
+
+  const RAW_PARTITIONS = [
+    ["264749","265013","BIM","Vách ngăn - 30MM (KT: 1000x295x30mm) DÁN FOAM - BỌC VẢI 5001-5",5,"23/11","10/12",""],
+    ["265160","265398","SABECO","NỆM NGỒI - 35mm BỌC NỆM GHẾ VẢI 5001-5 (VÁN 9mm + FOAM 20mm 2006)",3,"30/11","10/12",""],
+    ["265160","265398","SABECO","Vách ngăn 30mm (KT: 1100x345x30mm) dán foam 2 mặt + bọc vải 5001-5 + không nẹp ron nhựa",2,"30/11","10/12",""],
+    ["264821","265164","SRHN","BỤC GHẾ - BG1 (KT: 953*961*20) BỌC VẢI 5073-36 TẤM TRÊN 1",1,"","13/12",""],
+    ["264821","265164","SRHN","BỤC GHẾ - BG1 (KT: 1945*961*20) BỌC VẢI 5073-36 TẤM TRÊN 2",1,"","13/12",""],
+    ["264821","265164","SRHN","CỤM VÁCH NGĂN DÁN FOAM + BỌC VẢI BL417 (KT-BỌC THEO BẢN VẼ KỸ THUẬT)",1,"","13/12",""],
+    ["264821","265164","SRHN","BỤC GHẾ - BG2 (KT: 1897*961*20) BỌC VẢI 5073-36 TẤM TRÊN G",1,"","13/12",""],
+    ["264821","265164","SRHN","TẤM CHE - 25MM (1460x25x400) BỌC SIMILI GV07",1,"","13/12",""],
+    ["264821","265164","SRHN","CHÂN BÀN TA.01 BỌC SIMILI MÀU NÂU TV19",1,"","13/12",""],
+    ["264821","265164","SRHN","BỤC GHẾ - BG2 (KT: 1880*961*20) BỌC VẢI 5073-36 TẤM TRÊN TP",1,"","13/12",""],
+    ["264821","265164","SRHN","TẤM DA ĐỂ BÀN BỌC SIMILI GV07",1,"","13/12",""],
+    ["264821","265164","SRHN","NỆM NGỒI - 30mm (500x400x30mm) - BỌC VẢI 1701-8/1701-2 (VÁN 9mm + FOAM 20mm)",2,"","13/12",""],
+    ["264821","265164","SRHN","VÁCH NGĂN - 30mm (KT: 1100x30x295mm) DÁN FOAM + BỌC VẢI 1701-2 + NẸP RON NHỰA TRẮNG",1,"","13/12",""],
+    ["264821","265164","SRHN","VÁCH NGĂN 30MM (KT: 1100x30x295) DÁN FOAM, VIỀN CHỈ NHỰA, BỌC VẢI 1701-8",1,"","13/12",""],
+    ["264821","265164","SRHN","VÁCH NGĂN - 30MM (1200x700x30MM) DÁN FOAM 2 MẶT + BỌC VẢI HH309-9",1,"","13/12",""],
+    ["264821","265164","SRHN","NỆM NGỒI - 30mm (498x398x30mm) - BỌC VẢI HH309-9 (VÁN 9mm + FOAM 10mm)",2,"","13/12",""],
+    ["264821","265164","SRHN","VÁCH NGĂN - 30MM (1400x1000x30MM) DÁN FOAM 2 MẶT + BỌC VẢI HH309-9",1,"","13/12",""],
+    ["264821","265164","SRHN","BỤC GHẾ - BG1 (KT: 1928*961*20) BỌC VẢI 5073-36 TẤM TRÊN 3",1,"","13/12",""],
+    ["264821","265164","SRHN","CHÂN PHỤ BÀN QUẢN LÝ BỌC SIMILI GV07",1,"","13/12",""],
+    ["265222","265587","CHIYA","Vách ngăn 30mm (KT: 1750x345x30mm) 2 MẶT DÁN FOAM, BỌC VẢI BL417, KHÔNG NẸP RON NHỰA TRẮNG",1,"07/12","12/12",""],
+    ["265222","265587","CHIYA","Vách ngăn 30mm (KT: 1450x345x30mm) 2 MẶT DÁN FOAM, BỌC VẢI BL417, KHÔNG NẸP RON NHỰA TRẮNG",4,"07/12","12/12",""],
+    ["265222","265587","CHIYA","Vách ngăn 30mm (KT: 1150x345x30mm) 2 Mặt dán foam + bọc vải BL417 + không nẹp ron nhựa trắng",13,"07/12","12/12",""],
+    ["265223","265528","CHIYA","Vách ngăn 30mm (KT: 1350x345x30mm) 2 MẶT DÁN FOAM, BỌC VẢI BL417, KHÔNG NẸP RON NHỰA TRẮNG",4,"07/12","12/12",""],
+    ["265223","265528","CHIYA","Vách ngăn 30mm (KT: 1150x345x30mm) 2 Mặt dán foam + bọc vải BL417 + không nẹp ron nhựa trắng",9,"07/12","12/12",""],
+    ["260003","261160","TÔN ĐÔNG Á","VÁCH NGĂN - 30MM (1100x295x30MM) 2 MẶT DÁN FOAM, BỌC NỈ 758-13, KHÔNG VIỀN CHỈ",82,"","23/11",""],
+    ["260003","261160","TÔN ĐÔNG Á","VÁCH NGĂN - 30MM (1000x295x30MM) 2 MẶT DÁN FOAM, BỌC NỈ 578-13, KHÔNG VIỀN CHỈ",21,"","23/11",""],
+    ["260003","261538","TÔN ĐÔNG Á","Vách ngăn 30mm (KT: 1300x295x30mm) 2 mặt dán foam + bọc vải 758-13 + không viền chỉ",3,"","23/11",""],
+    ["260003","261538","TÔN ĐÔNG Á","VÁCH NGĂN - 30MM (700x295x30MM) 2 MẶT DÁN FOAM, BỌC NỈ 758-13, KHÔNG VIỀN CHỈ",1,"","23/11",""],
+    ["260003","261538","TÔN ĐÔNG Á","VÁCH NGĂN NHÔM 30mm (KT: 1202x60x1100mm) BỌC NỈ MÀU 5073-8",26,"","23/11",""],
+    ["260003","261538","TÔN ĐÔNG Á","VÁCH NGĂN NHÔM 30mm (KT: 702x30x1100mm) 2 MẶT DÁN FOAM + BỌC NỈ 5073-8",26,"","23/11",""],
+    ["260003","261538","TÔN ĐÔNG Á","VÁCH NGĂN NHÔM 30MM (KT: 1405x30x1100mm) 2 MẶT DÁN FOAM + BỌC NỈ 5073-8",26,"","23/11",""]
+  ];
+
+  // Hydrate objects
+  const ALL_CHAIRS = [];
+  RAW_SECTIONS.forEach(sec => {
+    sec.rows.forEach(a => {
+      ALL_CHAIRS.push({
+        sectionId: sec.id, sectionName: sec.name, sectionShort: sec.short, _idx: ALL_CHAIRS.length,
+        so: a[0], pop: a[1], customer: a[2], product: a[3], back: a[4], seat: a[5],
+        qty: a[6], note: a[7], reqDate: a[8], planDate: a[9], type: a[10],
+        orderDate: a[11], planNote: a[12], status: a[13], unitPrice: a[14], total: a[15]
+      });
+    });
+  });
+
+  const ALL_PARTITIONS = RAW_PARTITIONS.map(a => ({
+    so: a[0], pop: a[1], project: a[2], product: a[3], qty: a[4],
+    receivedDate: a[5], reqDate: a[6], doneDate: a[7]
+  }));
+
+  const state = { activeTab: "all", search: "", status: "all", type: "all", sort: "default" };
+
+  const fmtNum = n => Number(n || 0).toLocaleString("vi-VN");
+  const fmtMoney = n => n ? Number(n).toLocaleString("vi-VN") + " đ" : "—";
+  const fmtShort = n => n >= 1e9 ? (n / 1e9).toFixed(2) + " tỷ" : n >= 1e6 ? (n / 1e6).toFixed(1) + " tr" : fmtMoney(n);
+  const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  const norm = s => (s || "").toString().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+  function classify(r) {
+    const t = norm(`${r.status} ${r.planNote} ${r.note}`);
+    if (t.includes("huy lenh") || t.includes("chua chot") || t.includes("cho kh chot") || t.includes("cho chot") || t.includes("pending") || t.includes("co dat hang khong") || t.includes("het ghe") || t.includes("chua co lk")) return "attention";
+    if (t.includes("thieu") || t.includes("het ") || t.includes("giu nvl") || t.includes("xin ha noi")) return "missing_nvl";
+    if (t.includes("po ") || t.includes("chuyen kho")) return "waiting_po";
+    if (t.includes("da xuat sx") || t.includes("xuat shell")) return "exported";
+    return "other";
+  }
+
+  function cssVar(name, fallback) {
+    const val = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    return val || fallback;
+  }
+
+  function badgeHtml(r) {
+    const label = r.status || r.planNote || "Chưa cập nhật";
+    const cat = classify(r);
+    const styles = {
+      exported: "background: color-mix(in srgb, var(--success) 16%, transparent); color: var(--success);",
+      missing_nvl: "background: color-mix(in srgb, var(--warning) 18%, transparent); color: var(--warning);",
+      attention: "background: color-mix(in srgb, var(--error) 16%, transparent); color: var(--error);",
+      waiting_po: "background: color-mix(in srgb, var(--primary) 16%, transparent); color: var(--primary);",
+      other: "background: var(--content); color: var(--muted-foreground);"
+    };
+    return `<span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold leading-snug" style="${styles[cat]}">${esc(label)}</span>`;
+  }
+
+  // Render KPI Cards
+  function renderKPIs() {
+    const totalQty = ALL_CHAIRS.reduce((s, r) => s + r.qty, 0);
+    const totalVal = ALL_CHAIRS.reduce((s, r) => s + r.total, 0);
+    const exp = ALL_CHAIRS.filter(r => classify(r) === "exported");
+    const mis = ALL_CHAIRS.filter(r => classify(r) === "missing_nvl");
+    const att = ALL_CHAIRS.filter(r => classify(r) === "attention");
+    const partQty = ALL_PARTITIONS.reduce((s, p) => s + p.qty, 0);
+
+    const cards = [
+      { label: "Tổng SL ghế", val: fmtNum(totalQty), sub: `${ALL_CHAIRS.length} dòng đơn`, color: "var(--primary)" },
+      { label: "Tổng giá trị", val: fmtShort(totalVal), sub: fmtMoney(totalVal), color: "var(--foreground)" },
+      { label: "Đã xuất SX", val: fmtNum(exp.reduce((s, r) => s + r.qty, 0)), sub: `${exp.length} dòng sẵn sàng`, color: "var(--success)" },
+      { label: "Thiếu / Giữ NVL", val: fmtNum(mis.reduce((s, r) => s + r.qty, 0)), sub: `${mis.length} dòng thiếu LK`, color: "var(--warning)" },
+      { label: "Cần xử lý", val: fmtNum(att.reduce((s, r) => s + r.qty, 0)), sub: `${att.length} dòng Hủy/Chốt`, color: "var(--error)" },
+      { label: "Vách ngăn", val: fmtNum(partQty), sub: `${ALL_PARTITIONS.length} mục (5 CT)`, color: "var(--chart-4)" }
+    ];
+
+    document.getElementById("kpiGrid").innerHTML = cards.map(c => `
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+        <div class="text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wide">${c.label}</div>
+        <div class="text-xl font-bold mt-1.5 tabular-nums" style="color:${c.color}">${c.val}</div>
+        <div class="text-xs text-[var(--muted-foreground)] mt-0.5 truncate" title="${esc(c.sub)}">${esc(c.sub)}</div>
+      </div>
+    `).join("");
+  }
+
+  // Draw HTML5 Canvas Charts (Theme-aware)
+  function drawCharts() {
+    drawStatusDonut();
+    drawGroupBars();
+  }
+
+  function setupHiDPI(canvas, logicalW, logicalH) {
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(logicalW * dpr);
+    canvas.height = Math.round(logicalH * dpr);
+    canvas.style.width = logicalW + "px";
+    canvas.style.height = logicalH + "px";
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return ctx;
+  }
+
+  function drawStatusDonut() {
+    const canvas = document.getElementById("statusCanvas");
+    const W = Math.min(canvas.parentElement.clientWidth || 280, 320);
+    const H = 220;
+    const ctx = setupHiDPI(canvas, W, H);
+    ctx.clearRect(0, 0, W, H);
+
+    const buckets = [
+      { key: "exported", label: "Đã xuất SX", color: cssVar("--success", "#1a7f37") },
+      { key: "missing_nvl", label: "Thiếu / Giữ NVL", color: cssVar("--warning", "#d4a72c") },
+      { key: "attention", label: "Cần xử lý", color: cssVar("--error", "#cf222e") },
+      { key: "waiting_po", label: "Chờ PO / Cont", color: cssVar("--primary", "#0969da") },
+      { key: "other", label: "Khác / Đang xếp", color: cssVar("--muted-foreground", "#8b949e") }
+    ].map(b => ({
+      ...b,
+      qty: ALL_CHAIRS.filter(r => classify(r) === b.key).reduce((s, r) => s + r.qty, 0)
+    })).filter(b => b.qty > 0);
+
+    const total = buckets.reduce((s, b) => s + b.qty, 0) || 1;
+    const cx = W / 2, cy = H / 2, rOuter = Math.min(W, H) * 0.42, rInner = rOuter * 0.62;
+    let angle = -Math.PI / 2;
+
+    buckets.forEach(b => {
+      const slice = (b.qty / total) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rOuter, angle, angle + slice);
+      ctx.arc(cx, cy, rInner, angle + slice, angle, true);
+      ctx.closePath();
+      ctx.fillStyle = b.color;
+      ctx.fill();
+      angle += slice;
+    });
+
+    // Center text
+    ctx.fillStyle = cssVar("--foreground", "#1f2328");
+    ctx.font = "700 20px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(fmtNum(total), cx, cy - 8);
+    ctx.fillStyle = cssVar("--muted-foreground", "#656d76");
+    ctx.font = "500 12px system-ui, -apple-system, sans-serif";
+    ctx.fillText("tổng ghế", cx, cy + 12);
+
+    document.getElementById("statusLegend").innerHTML = buckets.map(b => {
+      const pct = ((b.qty / total) * 100).toFixed(1);
+      return `
+        <button data-st="${b.key}" class="flex items-center justify-between gap-1.5 text-left px-1.5 py-1 rounded hover:bg-[var(--content)] transition cursor-pointer">
+          <span class="flex items-center gap-1.5 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${b.color}"></span>
+            <span class="truncate">${b.label}</span>
+          </span>
+          <span class="font-semibold tabular-nums shrink-0">${pct}%</span>
+        </button>`;
+    }).join("");
+
+    document.querySelectorAll("#statusLegend button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const st = btn.dataset.st;
+        if (["exported","missing_nvl","attention","waiting_po"].includes(st)) {
+          state.activeTab = "all";
+          state.status = st;
+          document.getElementById("statusFilter").value = st;
+          renderAll();
+        }
+      });
+    });
+  }
+
+  function drawGroupBars() {
+    const canvas = document.getElementById("groupCanvas");
+    const W = Math.max(canvas.parentElement.clientWidth || 440, 340);
+    const H = 250;
+    const ctx = setupHiDPI(canvas, W, H);
+    ctx.clearRect(0, 0, W, H);
+
+    const items = RAW_SECTIONS.map((sec, i) => {
+      const val = sec.rows.reduce((s, a) => s + a[15], 0);
+      const qty = sec.rows.reduce((s, a) => s + a[6], 0);
+      return { id: sec.id, label: sec.short, val, qty, color: cssVar(`--chart-${(i % 6) + 1}`, "#0969da") };
+    });
+
+    const maxVal = Math.max(...items.map(x => x.val), 1);
+    const padL = 118, padR = 84, padT = 10, padB = 14;
+    const rowH = (H - padT - padB) / items.length;
+    const barH = Math.min(22, rowH * 0.56);
+    const trackW = W - padL - padR;
+
+    const fg = cssVar("--foreground", "#1f2328");
+    const muted = cssVar("--muted-foreground", "#656d76");
+    const trackBg = cssVar("--content", "rgba(128,128,128,0.14)");
+
+    items.forEach((item, i) => {
+      const y = padT + i * rowH + (rowH - barH) / 2;
+      // Label
+      ctx.fillStyle = fg;
+      ctx.font = "600 12px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillText(item.label, padL - 10, y + barH / 2);
+
+      // Track
+      ctx.fillStyle = trackBg;
+      ctx.beginPath();
+      ctx.roundRect(padL, y, trackW, barH, 5);
+      ctx.fill();
+
+      // Bar
+      const bw = Math.max(6, (item.val / maxVal) * trackW);
+      ctx.fillStyle = item.color;
+      ctx.beginPath();
+      ctx.roundRect(padL, y, bw, barH, 5);
+      ctx.fill();
+
+      // Value label
+      ctx.fillStyle = muted;
+      ctx.font = "600 12px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`${fmtShort(item.val)}`, padL + trackW + 8, y + barH / 2);
+    });
+  }
+
+  // Render NVL Chips & Top Customers
+  function renderSideInsights() {
+    const kws = [
+      { label: "Foam 63-1", q: "63-1" },
+      { label: "Foam 2047", q: "2047" },
+      { label: "Khung lưng", q: "khung lung" },
+      { label: "Chân B5C/Chân", q: "chan" },
+      { label: "BĐK", q: "bdk" },
+      { label: "Shell S36", q: "shell" },
+      { label: "Phuộc", q: "phuoc" },
+      { label: "Thiếu nệm", q: "thieu nem" },
+      { label: "Thiếu tay", q: "tay" },
+      { label: "Thiếu ốp", q: "op" }
+    ].map(k => {
+      const m = ALL_CHAIRS.filter(r => {
+        const t = norm(`${r.status} ${r.planNote}`);
+        return t.includes(k.q) && (t.includes("thieu") || t.includes("het") || t.includes("xin ha noi"));
+      });
+      return { ...k, count: m.length, qty: m.reduce((s, r) => s + r.qty, 0) };
+    }).filter(k => k.count > 0);
+
+    document.getElementById("nvlChips").innerHTML = kws.map(k => `
+      <button data-q="${esc(k.q)}" title="${fmtNum(k.qty)} ghế bị ảnh hưởng"
+        class="px-2.5 py-1 rounded-full text-xs font-semibold transition hover:opacity-80 cursor-pointer"
+        style="background: color-mix(in srgb, var(--warning) 16%, transparent); color: var(--warning);">
+        ${esc(k.label)} <span class="opacity-75">(${k.count})</span>
+      </button>
+    `).join("");
+
+    document.querySelectorAll("#nvlChips button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.activeTab = "all";
+        state.status = "missing_nvl";
+        state.search = btn.dataset.q;
+        document.getElementById("statusFilter").value = "missing_nvl";
+        document.getElementById("searchInput").value = state.search;
+        renderAll();
+      });
+    });
+
+    // Top 5 customers
+    const map = new Map();
+    ALL_CHAIRS.forEach(r => {
+      const c = map.get(r.customer) || { name: r.customer, qty: 0, val: 0 };
+      c.qty += r.qty; c.val += r.total;
+      map.set(r.customer, c);
+    });
+    const top = Array.from(map.values()).sort((a, b) => b.val - a.val).slice(0, 5);
+    document.getElementById("topCustomersList").innerHTML = top.map(t => `
+      <button data-cust="${esc(t.name)}" class="w-full flex items-center justify-between gap-2 px-2 py-1 rounded-lg hover:bg-[var(--content)] transition text-left cursor-pointer">
+        <span class="font-medium truncate" title="${esc(t.name)}">${esc(t.name)}</span>
+        <span class="font-semibold tabular-nums shrink-0 text-[var(--primary)]">${fmtShort(t.val)}</span>
+      </button>
+    `).join("");
+
+    document.querySelectorAll("#topCustomersList button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.activeTab = "all";
+        state.status = "all";
+        state.search = btn.dataset.cust;
+        document.getElementById("statusFilter").value = "all";
+        document.getElementById("searchInput").value = state.search;
+        renderAll();
+      });
+    });
+  }
+
+  // Tabs
+  function renderTabs() {
+    const tabs = [
+      { id: "all", label: "Tất cả ghế", count: ALL_CHAIRS.length },
+      ...RAW_SECTIONS.map(s => ({ id: s.id, label: s.short, count: s.rows.length })),
+      { id: "partitions", label: "Vách ngăn", count: ALL_PARTITIONS.length }
+    ];
+
+    document.getElementById("tabsBar").innerHTML = tabs.map(t => {
+      const active = state.activeTab === t.id;
+      const cls = active
+        ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]"
+        : "bg-[var(--card)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--content)]";
+      return `
+        <button data-tab="${t.id}" class="px-3 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer ${cls}">
+          <span>${esc(t.label)}</span>
+          <span class="px-1.5 py-0.5 rounded-full text-xs ${active ? "bg-black/20" : "bg-[var(--content)] text-[var(--muted-foreground)]"}">${t.count}</span>
+        </button>`;
+    }).join("");
+
+    document.querySelectorAll("#tabsBar button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.activeTab = btn.dataset.tab;
+        renderAll();
+      });
+    });
+  }
+
+  // Filtering
+  function getFilteredChairs() {
+    let rows = ALL_CHAIRS.slice();
+    if (state.activeTab !== "all" && state.activeTab !== "partitions") {
+      rows = rows.filter(r => r.sectionId === state.activeTab);
+    }
+    if (state.status !== "all") rows = rows.filter(r => classify(r) === state.status);
+    if (state.type !== "all") rows = rows.filter(r => (r.type || "").includes(state.type));
+    if (state.search.trim()) {
+      const q = norm(state.search.trim());
+      rows = rows.filter(r => norm(`${r.so} ${r.pop} ${r.customer} ${r.product} ${r.back} ${r.seat} ${r.note} ${r.planNote} ${r.status} ${r.sectionName}`).includes(q));
+    }
+    if (state.sort === "total_desc") rows.sort((a, b) => b.total - a.total);
+    else if (state.sort === "total_asc") rows.sort((a, b) => a.total - b.total);
+    else if (state.sort === "qty_desc") rows.sort((a, b) => b.qty - a.qty);
+    else if (state.sort === "customer_asc") rows.sort((a, b) => a.customer.localeCompare(b.customer, "vi"));
+    else rows.sort((a, b) => a._idx - b._idx);
+    return rows;
+  }
+
+  function getFilteredPartitions() {
+    let rows = ALL_PARTITIONS.slice();
+    if (state.search.trim()) {
+      const q = norm(state.search.trim());
+      rows = rows.filter(r => norm(`${r.so} ${r.pop} ${r.project} ${r.product} ${r.receivedDate} ${r.reqDate}`).includes(q));
+    }
+    return rows;
+  }
+
+  // Render Table
+  function renderTable() {
+    const cf = document.getElementById("chairFilters");
+    const wrap = document.getElementById("tableWrap");
+    const strip = document.getElementById("resultStrip");
+
+    if (state.activeTab === "partitions") {
+      cf.classList.add("hidden");
+      const rows = getFilteredPartitions();
+      const qty = rows.reduce((s, r) => s + r.qty, 0);
+      strip.innerHTML = `<span>Hiển thị <strong class="text-[var(--foreground)]">${rows.length}</strong> hạng mục vách ngăn</span><span>Tổng SL: <strong class="text-[var(--foreground)]">${fmtNum(qty)}</strong> tấm/cái</span>`;
+      if (!rows.length) {
+        wrap.innerHTML = `<div class="p-10 text-center text-xs text-[var(--muted-foreground)]">Không tìm thấy hạng mục vách ngăn phù hợp.</div>`;
+        return;
+      }
+      wrap.innerHTML = `
+        <table class="w-full border-collapse text-xs">
+          <thead class="sticky top-0 bg-[var(--content)] border-b border-[var(--border)] text-left">
+            <tr>
+              <th class="p-2.5 font-bold">#</th>
+              <th class="p-2.5 font-bold">SO / POP</th>
+              <th class="p-2.5 font-bold">Công trình</th>
+              <th class="p-2.5 font-bold">Tên sản phẩm / Quy cách</th>
+              <th class="p-2.5 font-bold text-right">SL</th>
+              <th class="p-2.5 font-bold text-center">Nhận vách</th>
+              <th class="p-2.5 font-bold text-center">YC giao</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--card-border)]">
+            ${rows.map((r, i) => `
+              <tr class="hover:bg-[var(--content)]/60">
+                <td class="p-2.5 text-[var(--muted-foreground)] tabular-nums">${i + 1}</td>
+                <td class="p-2.5 font-mono whitespace-nowrap"><div class="font-semibold">${esc(r.so)}</div><div class="text-[var(--muted-foreground)]">${esc(r.pop)}</div></td>
+                <td class="p-2.5 font-semibold whitespace-nowrap">${esc(r.project)}</td>
+                <td class="p-2.5 min-w-[260px]">${esc(r.product)}</td>
+                <td class="p-2.5 text-right font-bold tabular-nums">${fmtNum(r.qty)}</td>
+                <td class="p-2.5 text-center whitespace-nowrap">${esc(r.receivedDate || "—")}</td>
+                <td class="p-2.5 text-center whitespace-nowrap font-semibold text-[var(--primary)]">${esc(r.reqDate || "—")}</td>
+              </tr>`).join("")}
+          </tbody>
+        </table>`;
+      return;
+    }
+
+    cf.classList.remove("hidden");
+    const rows = getFilteredChairs();
+    const sumQty = rows.reduce((s, r) => s + r.qty, 0);
+    const sumVal = rows.reduce((s, r) => s + r.total, 0);
+    strip.innerHTML = `
+      <span>Hiển thị <strong class="text-[var(--foreground)]">${rows.length}</strong> / ${ALL_CHAIRS.length} dòng đơn hàng</span>
+      <span class="tabular-nums">Tổng SL lọc: <strong class="text-[var(--foreground)]">${fmtNum(sumQty)}</strong> chiếc &bull; Giá trị: <strong class="text-[var(--foreground)]">${fmtMoney(sumVal)}</strong></span>
+    `;
+
+    if (!rows.length) {
+      wrap.innerHTML = `<div class="p-10 text-center text-xs text-[var(--muted-foreground)]">Không tìm thấy đơn hàng nào khớp bộ lọc.</div>`;
+      return;
+    }
+
+    wrap.innerHTML = `
+      <table class="w-full border-collapse text-xs">
+        <thead class="sticky top-0 bg-[var(--content)] border-b border-[var(--border)] text-left">
+          <tr>
+            <th class="p-2.5 font-bold">#</th>
+            <th class="p-2.5 font-bold">SO / POP</th>
+            <th class="p-2.5 font-bold">Khách hàng / Dự án</th>
+            <th class="p-2.5 font-bold">Sản phẩm</th>
+            <th class="p-2.5 font-bold">Màu lưng / Nệm</th>
+            <th class="p-2.5 font-bold text-right">SL</th>
+            <th class="p-2.5 font-bold text-center">Ngày YC GH</th>
+            <th class="p-2.5 font-bold text-center">Loại</th>
+            <th class="p-2.5 font-bold">KHSX / PO / NVL</th>
+            <th class="p-2.5 font-bold">Trạng thái</th>
+            <th class="p-2.5 font-bold text-right">Thành tiền</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-[var(--card-border)]">
+          ${rows.map((r, i) => `
+            <tr class="hover:bg-[var(--content)]/60">
+              <td class="p-2.5 text-[var(--muted-foreground)] tabular-nums">${i + 1}</td>
+              <td class="p-2.5 font-mono whitespace-nowrap">
+                <div class="font-semibold">${esc(r.so)}</div>
+                <div class="text-[var(--muted-foreground)]">${esc(r.pop)}</div>
+              </td>
+              <td class="p-2.5 min-w-[160px]">
+                <div class="font-semibold">${esc(r.customer)}</div>
+                <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-[var(--content)] text-[var(--muted-foreground)] text-xs">${esc(r.sectionShort)}</span>
+              </td>
+              <td class="p-2.5 min-w-[220px] max-w-[320px]">
+                <div>${esc(r.product)}</div>
+                ${r.note ? `<div class="text-[var(--muted-foreground)] mt-0.5">📝 ${esc(r.note)}</div>` : ""}
+              </td>
+              <td class="p-2.5 font-mono whitespace-nowrap">
+                <div>${esc(r.back || "—")}</div>
+                <div class="text-[var(--muted-foreground)]">${esc(r.seat || "—")}</div>
+              </td>
+              <td class="p-2.5 text-right font-bold tabular-nums">${fmtNum(r.qty)}</td>
+              <td class="p-2.5 text-center whitespace-nowrap">
+                <div>${esc(r.reqDate || "—")}</div>
+                ${r.planDate ? `<div class="text-[var(--muted-foreground)]">HT: <strong class="text-[var(--foreground)]">${esc(r.planDate)}</strong></div>` : ""}
+              </td>
+              <td class="p-2.5 text-center whitespace-nowrap">${r.type ? `<span class="px-1.5 py-0.5 rounded bg-[var(--content)] font-semibold">${esc(r.type)}</span>` : "—"}</td>
+              <td class="p-2.5 min-w-[140px]">
+                <div>${esc(r.planNote || "—")}</div>
+                ${r.orderDate ? `<div class="text-[var(--muted-foreground)]">Đơn: ${esc(r.orderDate)}</div>` : ""}
+              </td>
+              <td class="p-2.5 min-w-[130px]">${badgeHtml(r)}</td>
+              <td class="p-2.5 text-right font-semibold tabular-nums whitespace-nowrap">
+                <div>${fmtMoney(r.total)}</div>
+                ${r.unitPrice ? `<div class="text-[var(--muted-foreground)] font-normal">${fmtMoney(r.unitPrice)}</div>` : ""}
+              </td>
+            </tr>`).join("")}
+        </tbody>
+      </table>`;
+  }
+
+  function exportCsv() {
+    let headers = [], lines = [];
+    if (state.activeTab === "partitions") {
+      headers = ["SO","POP","Công trình","Tên sản phẩm","SL","Ngày nhận vách","Ngày YC giao","Ngày HT"];
+      lines = getFilteredPartitions().map(r => [r.so, r.pop, r.project, r.product, r.qty, r.receivedDate, r.reqDate, r.doneDate]);
+    } else {
+      headers = ["Nhóm KHSX","SO","POP","Khách hàng","Sản phẩm","Màu lưng","Màu nệm","SL","Ghi chú","Ngày YC GH","Ngày HT","Loại","Ngày đơn","KHSX/PO/NVL","Trạng thái","Đơn giá","Thành tiền"];
+      lines = getFilteredChairs().map(r => [r.sectionName, r.so, r.pop, r.customer, r.product, r.back, r.seat, r.qty, r.note, r.reqDate, r.planDate, r.type, r.orderDate, r.planNote, r.status, r.unitPrice, r.total]);
+    }
+    const q = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const csv = "\uFEFF" + [headers.map(q).join(","), ...lines.map(row => row.map(q).join(","))].join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = `Bao_Cao_KHSX_10_12_${state.activeTab}.csv`; a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function exportStandaloneHtml() {
+    const docHtml = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+    const blob = new Blob([docHtml], { type: "text/html;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = "Bao_Cao_KHSX_10_12_2026.html"; a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function renderAll() {
+    renderTabs();
+    renderTable();
+  }
+
+  // Events
+  document.getElementById("searchInput").addEventListener("input", e => { state.search = e.target.value; renderTable(); });
+  document.getElementById("statusFilter").addEventListener("change", e => { state.status = e.target.value; renderTable(); });
+  document.getElementById("typeFilter").addEventListener("change", e => { state.type = e.target.value; renderTable(); });
+  document.getElementById("sortSelect").addEventListener("change", e => { state.sort = e.target.value; renderTable(); });
+  document.getElementById("btnReset").addEventListener("click", () => {
+    state.activeTab = "all"; state.search = ""; state.status = "all"; state.type = "all"; state.sort = "default";
+    document.getElementById("searchInput").value = "";
+    document.getElementById("statusFilter").value = "all";
+    document.getElementById("typeFilter").value = "all";
+    document.getElementById("sortSelect").value = "default";
+    renderAll();
+  });
+  document.getElementById("btnExportCsv").addEventListener("click", exportCsv);
+  document.getElementById("btnExportHtml").addEventListener("click", exportStandaloneHtml);
+  document.getElementById("btnPrint").addEventListener("click", () => window.print());
+
+  window.addEventListener("themechange", drawCharts);
+  window.addEventListener("resize", drawCharts);
+
+  renderKPIs();
+  renderSideInsights();
+  renderAll();
+  requestAnimationFrame(drawCharts);
+  </script>
+</body>
+</html>
