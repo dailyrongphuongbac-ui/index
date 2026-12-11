@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Báo Cáo KHSX & Theo Dõi Đơn Hàng — 10/12/2026</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-badge">KHSX</div>
+        <div>
+          <h1>Báo Cáo Kế Hoạch Sản Xuất &amp; Theo Dõi Đơn Hàng</h1>
+          <p class="subtitle">
+            Nguồn: <code>THE_CITY_RPB_KHSX_THEO_DOI_DON_HANG_10.12.pdf</code> &bull; Ngày báo cáo: <strong>10/12/2026</strong>
+          </p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="btnExportCsv" class="btn btn-primary" title="Xuất danh sách đang lọc ra file CSV mở bằng Excel">
+          ⬇ Xuất Excel (CSV)
+        </button>
+        <button id="btnPrint" class="btn btn-secondary" title="In hoặc lưu PDF">
+          🖨 In báo cáo
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- KPI Cards -->
+    <section class="kpi-grid" id="kpiGrid"></section>
+
+    <!-- Visual Overview Panels -->
+    <section class="overview-grid">
+      <div class="card">
+        <div class="card-header">
+          <h2>Phân bổ theo Nhóm Kế Hoạch</h2>
+          <span class="hint">Bấm vào nhóm để lọc</span>
+        </div>
+        <div id="sectionBars" class="bar-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Top Khách hàng / Dự án lớn</h2>
+          <span class="hint">Theo giá trị (VNĐ)</span>
+        </div>
+        <div id="topCustomers" class="bar-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2>Cảnh báo Thiếu NVL / Linh kiện</h2>
+          <span class="hint">Bấm để lọc đơn thiếu</span>
+        </div>
+        <div id="nvlAlerts" class="chip-grid"></div>
+      </div>
+    </section>
+
+    <!-- Tabs -->
+    <section class="tabs-bar" id="sectionTabs"></section>
+
+    <!-- Filter Controls -->
+    <section class="filter-bar card">
+      <div class="search-wrap">
+        <input
+          type="search"
+          id="searchInput"
+          placeholder="Tìm theo SO, POP, Khách hàng, Tên sản phẩm, Mã vải, PO, Ghi chú..."
+        />
+      </div>
+
+      <div class="filter-controls" id="chairFilters">
+        <select id="statusFilter" aria-label="Lọc trạng thái">
+          <option value="all">Tất cả trạng thái</option>
+          <option value="exported">Đã xuất SX</option>
+          <option value="missing_nvl">Thiếu NVL / Giữ NVL</option>
+          <option value="waiting_po">Chờ Cont / PO</option>
+          <option value="attention">Cần lưu ý (Hủy / Chờ chốt / Pending)</option>
+        </select>
+
+        <select id="typeFilter" aria-label="Lọc hình thức">
+          <option value="all">Tất cả loại (LR / DT)</option>
+          <option value="LR">Lắp ráp (LR)</option>
+          <option value="DT">Đóng thùng (DT)</option>
+        </select>
+
+        <select id="sortSelect" aria-label="Sắp xếp">
+          <option value="default">Thứ tự gốc theo báo cáo</option>
+          <option value="total_desc">Thành tiền: Cao → Thấp</option>
+          <option value="total_asc">Thành tiền: Thấp → Cao</option>
+          <option value="qty_desc">Số lượng: Nhiều → Ít</option>
+          <option value="customer_asc">Khách hàng: A → Z</option>
+        </select>
+
+        <button id="btnReset" class="btn btn-ghost">Đặt lại</button>
+      </div>
+    </section>
+
+    <!-- Result Summary Strip -->
+    <section class="result-strip" id="resultStrip"></section>
+
+    <!-- Data Table -->
+    <section class="card table-card">
+      <div class="table-wrap" id="tableContainer"></div>
+    </section>
+  </main>
+
+  <footer class="footer container">
+    <p>
+      Trang báo cáo tĩnh tương thích hoàn toàn với <strong>GitHub Pages</strong> &bull;
+      Dữ liệu trích xuất từ 12 trang báo cáo KHSX ngày 10/12/2026.
+    </p>
+  </footer>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
